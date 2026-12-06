@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣國中理化必考 41 元素｜元素週期表記憶檢測網</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts (Noto Sans TC 與 JetBrains Mono 呈現元素符號) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Inter"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            notebook: {
+              bg: '#F8FAFC',
+              card: '#FFFFFF',
+              line: '#E2E8F0',
+              accent: '#0284C7',
+              accentDark: '#0369A1',
+              soft: '#E0F2FE'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 科學筆記本方格背景質感 */
+    body {
+      background-color: #F4F7FA;
+      background-image: 
+        linear-gradient(to right, rgba(203, 213, 225, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(203, 213, 225, 0.35) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 平滑過渡動畫 */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 答錯輕微震動回饋 */
+    .shake {
+      animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-2px, 0, 0); }
+      20%, 80% { transform: translate3d(4px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+      40%, 60% { transform: translate3d(6px, 0, 0); }
+    }
+
+    /* 連對徽章彈跳發光動畫 */
+    .combo-pop {
+      animation: comboPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes comboPop {
+      0% { transform: scale(0.85); }
+      50% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 antialiased selection:bg-sky-200 selection:text-sky-900">
+
+  <!-- 慶祝彩帶畫布 (全數通關時觸發) -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex flex-col items-center justify-center shadow-sm font-mono leading-none shrink-0">
+          <span class="text-[9px] opacity-80">1</span>
+          <span class="text-base font-bold">H</span>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-black tracking-tight text-slate-900">台灣國中理化必考 41 元素</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">元素週期表記憶檢測網｜錯題循環強化系統</p>
+        </div>
+      </div>
+
+      <!-- 右側功能按鈕群：音效切換 + 返回設定 -->
+      <div class="flex items-center gap-2">
+        <button id="btn-sound-toggle" type="button" onclick="toggleSound()" class="px-3 py-2 text-xs sm:text-sm font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition flex items-center gap-1.5 active:scale-95">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label" class="hidden xs:inline sm:inline">音效開啟</span>
+        </button>
+
+        <!-- 返回首頁按鈕（測驗中顯示） -->
+        <button id="btn-home-nav" type="button" onclick="confirmReturnHome()" class="hidden px-3 py-2 text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5 active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          重新設定
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示訊息框 (取代 alert/confirm) -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+    <div id="toast-message" class="px-5 py-3 rounded-2xl shadow-xl font-bold text-sm bg-slate-900 text-white flex items-center gap-2">
+      <span>提示訊息</span>
+    </div>
+  </div>
+
+  <!-- 返回確認對話框 Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 fade-in">
+      <h3 class="text-lg font-black text-slate-900 mb-2">確定要結束目前測驗嗎？</h3>
+      <p class="text-sm text-slate-600 mb-6">返回設定頁將會清空目前的作答進度與錯題紀錄。</p>
+      <div class="flex gap-3">
+        <button onclick="closeConfirmModal()" class="flex-1 py-3 rounded-xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">繼續測驗</button>
+        <button onclick="resetToSetup()" class="flex-1 py-3 rounded-xl font-bold text-white bg-rose-500 hover:bg-rose-600 transition">確定返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <main class="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ========================================== -->
+    <!-- 畫面 1：測驗設定介面 (首頁)                  -->
+    <!-- ========================================== -->
+    <section id="view-setup" class="space-y-6 fade-in">
+
+      <!-- 步驟 1：選擇測驗範圍 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-700 mb-1">STEP 1</span>
+            <h2 class="text-xl font-black text-slate-900">選擇測驗範圍（可複選族別）</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-toggle-all-groups" onclick="toggleAllGroups()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition active:scale-95">
+              全部選取 (41個元素)
+            </button>
+            <button type="button" onclick="clearAllGroups()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95">
+              清除重選
+            </button>
+          </div>
+        </div>
+
+        <!-- 9 個族別複選卡片網格 -->
+        <div id="group-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <!-- 由 JavaScript 動態產生 9 個族別按鈕 -->
+        </div>
+
+        <!-- 已選範圍統計 & 考前速覽表折疊區 -->
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 text-sm font-bold text-slate-600">
+              <span>已選 <span id="selected-element-count" class="text-sky-600 font-black text-base">5</span> 個元素</span>
+              <span class="text-slate-300">|</span>
+              <span>雙向檢測共 <span id="selected-question-count" class="text-indigo-600 font-black text-base">10</span> 題</span>
+            </div>
+            <button type="button" id="btn-toggle-preview" onclick="togglePreviewDrawer()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition flex items-center gap-1.5 active:scale-95">
+              <span id="preview-toggle-icon">📖</span>
+              <span id="preview-toggle-text">展開考前速覽表</span>
+            </button>
+          </div>
+
+          <!-- 考前速覽表內容（使用明確 display 控制展開/收合） -->
+          <div id="preview-drawer" style="display: none;" class="mt-4 bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 fade-in">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-200/70">
+              <p class="text-xs font-bold text-slate-600">💡 國中理化記憶小撇步：兩個字母的元素符號為「前大寫、後小寫」</p>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">金字旁/汞：金屬</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">石字旁/碳硫磷：固態非金屬</span>
+                <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">气字頭/溴：氣態/液態非金屬</span>
+              </div>
+            </div>
+            <div id="preview-elements-container" class="space-y-3">
+              <!-- 動態填入所選族別的元素小卡 -->
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-200/70 text-center">
+              <button type="button" onclick="togglePreviewDrawer(false)" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition active:scale-95">
+                收起考前速覽表 ▲
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 步驟 2：選擇題型 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80">
+        <div class="mb-4">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 mb-1">STEP 2</span>
+          <h2 class="text-xl font-black text-slate-900">選擇測驗題型</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <!-- 題型 1：選擇題 -->
+          <label class="cursor-pointer group">
+            <input type="radio" name="quizType" value="choice" class="peer sr-only" checked />
+            <div class="h-full p-4 rounded-2xl border-2 border-slate-200 bg-white peer-checked:border-sky-500 peer-checked:bg-sky-50/60 hover:border-slate-300 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-100 text-emerald-800">入門推薦</span>
+                  <div class="w-5 h-5 rounded-full border-2 border-slate-300 peer-checked:border-sky-600 flex items-center justify-center">
+                    <div class="w-2.5 h-2.5 rounded-full bg-sky-600 opacity-0 group-has-[:checked]:opacity-100 transition"></div>
+                  </div>
+                </div>
+                <h3 class="text-lg font-black text-slate-900 mb-1">1. 選擇題（4選1）</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  <strong>前半部</strong>：看中文名稱 → 選元素符號<br>
+                  <strong>後半部</strong>：看元素符號 → 選中文名稱
+                </p>
+              </div>
+            </div>
+          </label>
+
+          <!-- 題型 2：填空題 -->
+          <label class="cursor-pointer group">
+            <input type="radio" name="quizType" value="fill" class="peer sr-only" />
+            <div class="h-full p-4 rounded-2xl border-2 border-slate-200 bg-white peer-checked:border-sky-500 peer-checked:bg-sky-50/60 hover:border-slate-300 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-black bg-amber-100 text-amber-800">段考實戰</span>
+                  <div class="w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center">
+                    <div class="w-2.5 h-2.5 rounded-full bg-sky-600 opacity-0 group-has-[:checked]:opacity-100 transition"></div>
+                  </div>
+                </div>
+                <h3 class="text-lg font-black text-slate-900 mb-1">2. 填空題（鍵盤輸入）</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  <strong>前半部</strong>：中文 → 輸入符號（嚴格檢查大小寫）<br>
+                  <strong>後半部</strong>：符號 → 輸入中文名稱
+                </p>
+              </div>
+            </div>
+          </label>
+
+          <!-- 題型 3：綜合題型 -->
+          <label class="cursor-pointer group">
+            <input type="radio" name="quizType" value="mixed" class="peer sr-only" />
+            <div class="h-full p-4 rounded-2xl border-2 border-slate-200 bg-white peer-checked:border-sky-500 peer-checked:bg-sky-50/60 hover:border-slate-300 transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-black bg-purple-100 text-purple-800">終極挑戰</span>
+                  <div class="w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center">
+                    <div class="w-2.5 h-2.5 rounded-full bg-sky-600 opacity-0 group-has-[:checked]:opacity-100 transition"></div>
+                  </div>
+                </div>
+                <h3 class="text-lg font-black text-slate-900 mb-1">3. 綜合題型（交錯混合）</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  「中文考符號」與「符號考中文」<strong>交錯出現</strong>，且<strong>選擇與填空隨機混合</strong>，每個元素雙向全考！
+                </p>
+              </div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 開始測驗按鈕 -->
+      <div class="pt-1 pb-6">
+        <button type="button" onclick="startQuiz()" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-black text-lg sm:text-xl shadow-lg shadow-sky-600/25 transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+          <span>開始元素記憶檢測</span>
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- 畫面 2：測驗進行中介面                       -->
+    <!-- ========================================== -->
+    <section id="view-quiz" class="hidden space-y-5 fade-in">
+
+      <!-- 頂部進度狀態卡片 -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span id="round-badge" class="px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-sky-100 text-sky-800">
+              第 1 輪（正式測驗）
+            </span>
+            <span id="stage-badge" class="px-3 py-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700">
+              前半部：中文名稱 → 元素符號
+            </span>
+          </div>
+          <div class="text-sm font-bold text-slate-600">
+            進度：<span id="progress-current" class="text-sky-600 font-black">1</span> / <span id="progress-total">10</span>
+            <span class="text-xs text-slate-400 ml-1">(本輪剩餘 <span id="progress-remaining">10</span> 題)</span>
+          </div>
+        </div>
+
+        <!-- 進度條 -->
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-indigo-500 rounded-full transition-all duration-300" style="width: 10%"></div>
+        </div>
+      </div>
+
+      <!-- 題目主卡片 -->
+      <div id="question-card" class="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-slate-200/80">
+        <!-- 題型提示標籤 & 連勝 Combo 徽章 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+          <span id="q-direction-tag" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+            中文名稱 ➔ 找出元素符號
+          </span>
+
+          <div class="flex items-center gap-2.5">
+            <span id="combo-badge" style="display: none;" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-xs">
+              🔥 連對 <span id="combo-count">0</span> 題
+            </span>
+            <span id="q-format-tag" class="text-xs font-bold text-slate-400">
+              選擇題
+            </span>
+          </div>
+        </div>
+
+        <!-- 題目顯示區 -->
+        <div class="text-center py-4 sm:py-6">
+          <p id="q-prompt-hint" class="text-sm sm:text-base font-bold text-slate-500 mb-3">
+            請選出此元素的正確「元素符號」：
+          </p>
+          <div id="q-prompt-main" class="text-5xl sm:text-7xl font-black text-slate-900 tracking-tight select-none">
+            氫
+          </div>
+        </div>
+
+        <!-- 作答區 A：4選1 選擇題選項 -->
+        <div id="answer-area-choice" class="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
+          <!-- 動態產生 4 個選項按鈕 -->
+        </div>
+
+        <!-- 作答區 B：填空題輸入框 -->
+        <div id="answer-area-fill" class="hidden mt-6 max-w-md mx-auto">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input 
+              type="text" 
+              id="fill-input" 
+              autocomplete="off" 
+              autocorrect="off" 
+              autocapitalize="off" 
+              spellcheck="false"
+              placeholder="請輸入答案..." 
+              class="flex-1 px-5 py-4 text-center text-2xl font-bold rounded-2xl border-2 border-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/15 outline-none transition"
+            />
+            <button 
+              type="button" 
+              id="btn-submit-fill"
+              onclick="submitFillAnswer()" 
+              class="px-7 py-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-black text-lg shadow-sm transition active:scale-95">
+              送出
+            </button>
+          </div>
+          <p id="fill-case-hint" class="text-center text-xs text-slate-500 mt-2.5">
+            ⚠️ 元素符號請注意大小寫（如：<span class="font-mono font-bold text-slate-700">Fe</span>、<span class="font-mono font-bold text-slate-700">Na</span>）
+          </p>
+        </div>
+
+        <!-- 即時回饋區 (答題後顯示) -->
+        <div id="feedback-box" class="hidden mt-6 rounded-2xl p-5 border-2 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+              <div id="feedback-icon" class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-white font-black text-xl">
+                ✓
+              </div>
+              <div>
+                <h4 id="feedback-title" class="text-lg font-black">答對了！</h4>
+                <p id="feedback-detail" class="text-sm mt-0.5 font-medium"></p>
+                <div class="mt-2 inline-flex flex-wrap items-center gap-2 text-xs font-bold px-2.5 py-1 rounded-lg bg-white/80 text-slate-700 border border-black/5">
+                  <span id="feedback-element-info">原子序 1｜第1族 (IA)｜1 H 氫</span>
+                </div>
+              </div>
+            </div>
+
+            <button 
+              type="button" 
+              id="btn-next-question" 
+              onclick="nextQuestion()" 
+              class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-black text-white shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5 shrink-0">
+              <span>下一題</span>
+              <span class="text-xs opacity-80 font-normal">(Enter)</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- 畫面 3：單輪結束過渡介面（仍有錯題時顯示）     -->
+    <!-- ========================================== -->
+    <section id="view-round-summary" class="hidden space-y-6 fade-in">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-slate-200/80 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4 text-3xl">
+          💪
+        </div>
+        <h2 id="round-summary-title" class="text-2xl font-black text-slate-900 mb-2">第 1 輪測驗結束！</h2>
+        <p class="text-slate-600 text-sm sm:text-base mb-6">
+          本輪共答錯 <span id="round-wrong-count" class="text-rose-600 font-black text-xl">3</span> 題。系統已將錯題集中，接下來進入下一輪反覆練習，直到全部答對為止！
+        </p>
+
+        <!-- 本輪錯題清單 -->
+        <div class="text-left bg-rose-50/70 border border-rose-200 rounded-2xl p-4 sm:p-5 mb-6">
+          <h3 class="text-sm font-black text-rose-800 mb-3 flex items-center gap-1.5">
+            <span>📌 本輪需要加強的題目：</span>
+          </h3>
+          <div id="round-wrong-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- 動態產生本輪錯題卡片 -->
+          </div>
+        </div>
+
+        <button 
+          type="button" 
+          id="btn-start-next-round"
+          onclick="startNextRound()" 
+          class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-black text-lg shadow-lg shadow-orange-500/25 transition active:scale-95">
+          進入第 2 輪（錯題反覆練習）➔
+        </button>
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- 畫面 4：最終通關結算頁面                     -->
+    <!-- ========================================== -->
+    <section id="view-complete" class="hidden space-y-6 fade-in">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-slate-200/80 text-center">
+        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white flex items-center justify-center mx-auto mb-4 text-4xl shadow-lg shadow-emerald-500/30">
+          🏆
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">恭喜全數通關！</h2>
+        <p class="text-slate-600 text-sm sm:text-base mb-7">你已經成功掌握本次範圍內所有元素的中文名稱與符號！</p>
+
+        <!-- 數據統計儀表板 -->
+        <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-7">
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70">
+            <p class="text-xs font-bold text-slate-500 mb-1">總花費輪數</p>
+            <p class="text-2xl sm:text-3xl font-black text-sky-600"><span id="stat-rounds">1</span> <span class="text-sm font-bold text-slate-600">輪</span></p>
+          </div>
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70">
+            <p class="text-xs font-bold text-slate-500 mb-1">首次答對率</p>
+            <p class="text-2xl sm:text-3xl font-black text-emerald-600"><span id="stat-accuracy">100</span><span class="text-sm font-bold text-slate-600">%</span></p>
+          </div>
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70">
+            <p class="text-xs font-bold text-slate-500 mb-1">檢測總題數</p>
+            <p class="text-2xl sm:text-3xl font-black text-indigo-600"><span id="stat-total-q">20</span> <span class="text-sm font-bold text-slate-600">題</span></p>
+          </div>
+        </div>
+
+        <!-- 錯題排行榜 -->
+        <div id="mistake-ranking-section" class="text-left bg-slate-50 rounded-2xl p-5 border border-slate-200/80 mb-7">
+          <h3 class="text-base font-black text-slate-900 mb-3 flex items-center gap-2">
+            <span>📊 錯題排行榜（最容易卡關的元素）</span>
+          </h3>
+          <div id="mistake-ranking-list" class="space-y-2.5">
+            <!-- 動態產生排行榜 -->
+          </div>
+        </div>
+
+        <!-- 操作按鈕 -->
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button type="button" onclick="restartSameSettings()" class="px-7 py-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-black text-base shadow-md transition active:scale-95">
+            🔄 同範圍再測一次
+          </button>
+          <button type="button" onclick="resetToSetup()" class="px-7 py-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-base transition active:scale-95">
+            ⚙️ 重新選擇範圍與題型
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 國中必考 41 個元素題庫資料（嚴格依據指定的 9 個族別分類）
+     * ============================================================================
+     */
+    const GROUPS_CONFIG = [
+      { id: 'g1', label: '第1族', subLabel: 'IA 鹼金屬 (含氫)', count: 5 },
+      { id: 'g2', label: '第2族', subLabel: 'IIA 鹼土金屬', count: 4 },
+      { id: 'g4_8', label: '第4-8族', subLabel: '過渡元素前段', count: 5 },
+      { id: 'g9_11', label: '第9-11族', subLabel: '貴金屬與常見金屬', count: 6 },
+      { id: 'g12_13', label: '第12-13族', subLabel: '鋅鎘汞與硼鋁', count: 5 },
+      { id: 'g14', label: '第14族', subLabel: 'IVA 碳族', count: 4 },
+      { id: 'g15_16', label: '第15-16族', subLabel: '氮族與氧族', count: 5 },
+      { id: 'g17', label: '第17族', subLabel: 'VIIA 鹵素', count: 4 },
+      { id: 'g18', label: '第18族', subLabel: 'VIIIA 鈍氣', count: 3 }
+    ];
+
+    const ELEMENTS_DATA = [
+      // 第1族 (IA，含氫，共5個)
+      { atomicNumber: 1, symbol: 'H', name: '氫', groupId: 'g1', groupLabel: '第1族 (IA)' },
+      { atomicNumber: 3, symbol: 'Li', name: '鋰', groupId: 'g1', groupLabel: '第1族 (IA)' },
+      { atomicNumber: 11, symbol: 'Na', name: '鈉', groupId: 'g1', groupLabel: '第1族 (IA)' },
+      { atomicNumber: 19, symbol: 'K', name: '鉀', groupId: 'g1', groupLabel: '第1族 (IA)' },
+      { atomicNumber: 55, symbol: 'Cs', name: '銫', groupId: 'g1', groupLabel: '第1族 (IA)' },
+
+      // 第2族 (IIA，共4個)
+      { atomicNumber: 12, symbol: 'Mg', name: '鎂', groupId: 'g2', groupLabel: '第2族 (IIA)' },
+      { atomicNumber: 20, symbol: 'Ca', name: '鈣', groupId: 'g2', groupLabel: '第2族 (IIA)' },
+      { atomicNumber: 56, symbol: 'Ba', name: '鋇', groupId: 'g2', groupLabel: '第2族 (IIA)' },
+      { atomicNumber: 88, symbol: 'Ra', name: '鐳', groupId: 'g2', groupLabel: '第2族 (IIA)' },
+
+      // 第4-8族 (共5個)
+      { atomicNumber: 22, symbol: 'Ti', name: '鈦', groupId: 'g4_8', groupLabel: '第4族' },
+      { atomicNumber: 24, symbol: 'Cr', name: '鉻', groupId: 'g4_8', groupLabel: '第6族' },
+      { atomicNumber: 74, symbol: 'W', name: '鎢', groupId: 'g4_8', groupLabel: '第6族' },
+      { atomicNumber: 25, symbol: 'Mn', name: '錳', groupId: 'g4_8', groupLabel: '第7族' },
+      { atomicNumber: 26, symbol: 'Fe', name: '鐵', groupId: 'g4_8', groupLabel: '第8族' },
+
+      // 第9-11族 (共6個)
+      { atomicNumber: 27, symbol: 'Co', name: '鈷', groupId: 'g9_11', groupLabel: '第9族' },
+      { atomicNumber: 28, symbol: 'Ni', name: '鎳', groupId: 'g9_11', groupLabel: '第10族' },
+      { atomicNumber: 78, symbol: 'Pt', name: '鉑', groupId: 'g9_11', groupLabel: '第10族' },
+      { atomicNumber: 29, symbol: 'Cu', name: '銅', groupId: 'g9_11', groupLabel: '第11族' },
+      { atomicNumber: 47, symbol: 'Ag', name: '銀', groupId: 'g9_11', groupLabel: '第11族' },
+      { atomicNumber: 79, symbol: 'Au', name: '金', groupId: 'g9_11', groupLabel: '第11族' },
+
+      // 第12-13族 (共5個)
+      { atomicNumber: 30, symbol: 'Zn', name: '鋅', groupId: 'g12_13', groupLabel: '第12族' },
+      { atomicNumber: 48, symbol: 'Cd', name: '鎘', groupId: 'g12_13', groupLabel: '第12族' },
+      { atomicNumber: 80, symbol: 'Hg', name: '汞', groupId: 'g12_13', groupLabel: '第12族' },
+      { atomicNumber: 5, symbol: 'B', name: '硼', groupId: 'g12_13', groupLabel: '第13族' },
+      { atomicNumber: 13, symbol: 'Al', name: '鋁', groupId: 'g12_13', groupLabel: '第13族' },
+
+      // 第14族 (IVA，共4個)
+      { atomicNumber: 6, symbol: 'C', name: '碳', groupId: 'g14', groupLabel: '第14族 (IVA)' },
+      { atomicNumber: 14, symbol: 'Si', name: '矽', groupId: 'g14', groupLabel: '第14族 (IVA)' },
+      { atomicNumber: 50, symbol: 'Sn', name: '錫', groupId: 'g14', groupLabel: '第14族 (IVA)' },
+      { atomicNumber: 82, symbol: 'Pb', name: '鉛', groupId: 'g14', groupLabel: '第14族 (IVA)' },
+
+      // 第15-16族 (共5個)
+      { atomicNumber: 7, symbol: 'N', name: '氮', groupId: 'g15_16', groupLabel: '第15族' },
+      { atomicNumber: 15, symbol: 'P', name: '磷', groupId: 'g15_16', groupLabel: '第15族' },
+      { atomicNumber: 33, symbol: 'As', name: '砷', groupId: 'g15_16', groupLabel: '第15族' },
+      { atomicNumber: 8, symbol: 'O', name: '氧', groupId: 'g15_16', groupLabel: '第16族' },
+      { atomicNumber: 16, symbol: 'S', name: '硫', groupId: 'g15_16', groupLabel: '第16族' },
+
+      // 第17族 (VIIA，共4個)
+      { atomicNumber: 9, symbol: 'F', name: '氟', groupId: 'g17', groupLabel: '第17族 (VIIA)' },
+      { atomicNumber: 17, symbol: 'Cl', name: '氯', groupId: 'g17', groupLabel: '第17族 (VIIA)' },
+      { atomicNumber: 35, symbol: 'Br', name: '溴', groupId: 'g17', groupLabel: '第17族 (VIIA)' },
+      { atomicNumber: 53, symbol: 'I', name: '碘', groupId: 'g17', groupLabel: '第17族 (VIIA)' },
+
+      // 第18族 (VIIIA，共3個)
+      { atomicNumber: 2, symbol: 'He', name: '氦', groupId: 'g18', groupLabel: '第18族 (VIIIA)' },
+      { atomicNumber: 10, symbol: 'Ne', name: '氖', groupId: 'g18', groupLabel: '第18族 (VIIIA)' },
+      { atomicNumber: 18, symbol: 'Ar', name: '氬', groupId: 'g18', groupLabel: '第18族 (VIIIA)' }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. 應用程式狀態管理 (State)
+     * ============================================================================
+     */
+    const state = {
+      selectedGroups: new Set(['g1']), // 預設勾選第1族方便直接體驗
+      quizType: 'choice',              // 'choice' | 'fill' | 'mixed'
+      isPreviewOpen: false,
+
+      // 測驗執行狀態
+      round: 1,
+      currentQueue: [],                // 本輪待測題目陣列
+      currentIndex: 0,                 // 目前題目索引
+      wrongQueueForNextRound: [],      // 本輪答錯的題目（供下一輪重測）
+      isAnswered: false,               // 當前題目是否已作答
+      streak: 0,                       // 目前連對題數 (Combo)
+      maxStreak: 0,                    // 本次最高連對題數
+      soundEnabled: true,              // 音效開關（預設開啟）
+      lastCorrectChoiceIndex: -1,      // 記錄上一題選擇題正確答案位置，避免連號
+
+      // 統計資料
+      initialTotalQuestions: 0,
+      firstRoundCorrectCount: 0,
+      mistakeCountsByAtomicNum: {}     // 記錄每個元素被答錯幾次 { [atomicNumber]: count }
+    };
+
+    /**
+     * ============================================================================
+     * 2.5 Web Audio API 音效引擎（免外部音檔、即時合成清脆回饋音）
+     * ============================================================================
+     */
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('btn-sound-toggle');
+      const icon = document.getElementById('sound-icon');
+      const label = document.getElementById('sound-label');
+
+      if (state.soundEnabled) {
+        icon.textContent = '🔊';
+        label.textContent = '音效開啟';
+        btn.className = 'px-3 py-2 text-xs sm:text-sm font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition flex items-center gap-1.5 active:scale-95';
+        playTone(523.25, 0.08, 'sine', 0.15); // C5 提示音
+      } else {
+        icon.textContent = '🔇';
+        label.textContent = '靜音中';
+        btn.className = 'px-3 py-2 text-xs sm:text-sm font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition flex items-center gap-1.5 active:scale-95';
+      }
+    }
+
+    function playTone(freq, duration, type = 'sine', volume = 0.2, startTimeOffset = 0) {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime + startTimeOffset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    // 答對音效（連對 >= 3 時升級為更豐富明亮的三音和弦鈴聲）
+    function playCorrectSound(streak) {
+      if (!state.soundEnabled) return;
+      if (streak >= 3) {
+        // C5 -> E5 -> G5 -> C6 亮麗上揚音
+        playTone(523.25, 0.11, 'triangle', 0.22, 0);
+        playTone(659.25, 0.11, 'triangle', 0.22, 0.07);
+        playTone(783.99, 0.11, 'triangle', 0.22, 0.14);
+        playTone(1046.50, 0.26, 'sine', 0.24, 0.21);
+      } else {
+        // C5 -> E5 -> G5 清脆叮咚聲
+        playTone(523.25, 0.12, 'sine', 0.22, 0);
+        playTone(659.25, 0.12, 'sine', 0.22, 0.08);
+        playTone(783.99, 0.24, 'sine', 0.22, 0.16);
+      }
+    }
+
+    // 答錯音效（溫和不刺耳的低音雙音提示 E4 -> C4）
+    function playWrongSound() {
+      if (!state.soundEnabled) return;
+      playTone(329.63, 0.16, 'triangle', 0.18, 0);
+      playTone(261.63, 0.28, 'triangle', 0.18, 0.13);
+    }
+
+    // 全數通關勝利旋律
+    function playVictorySound() {
+      if (!state.soundEnabled) return;
+      const notes = [
+        { f: 523.25, t: 0, d: 0.13 },     // C5
+        { f: 659.25, t: 0.11, d: 0.13 },  // E5
+        { f: 783.99, t: 0.22, d: 0.13 },  // G5
+        { f: 1046.50, t: 0.34, d: 0.38 }, // C6
+        { f: 783.99, t: 0.56, d: 0.14 },  // G5
+        { f: 1046.50, t: 0.70, d: 0.50 }  // C6
+      ];
+      notes.forEach(n => playTone(n.f, n.d, 'triangle', 0.24, n.t));
+    }
+
+    /**
+     * ============================================================================
+     * 3. 範圍選擇與考前速覽表控制
+     * ============================================================================
+     */
+    function renderGroupCheckboxes() {
+      const grid = document.getElementById('group-grid');
+      if (!grid) return;
+
+      grid.innerHTML = GROUPS_CONFIG.map(group => {
+        const isChecked = state.selectedGroups.has(group.id);
+        return `
+          <button
+            type="button"
+            onclick="toggleGroup('${group.id}')"
+            class="p-3.5 rounded-2xl border-2 text-left transition-all active:scale-[0.98] flex flex-col justify-between ${
+              isChecked
+                ? 'border-sky-500 bg-sky-50/70 shadow-2xs'
+                : 'border-slate-200 bg-white hover:border-slate-300'
+            }"
+          >
+            <div class="flex items-center justify-between w-full mb-1">
+              <span class="font-black text-base ${isChecked ? 'text-sky-800' : 'text-slate-900'}">${group.label}</span>
+              <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-black ${
+                isChecked ? 'bg-sky-600 text-white' : 'border-2 border-slate-300 text-transparent'
+              }">✓</span>
+            </div>
+            <div class="flex items-center justify-between w-full text-xs">
+              <span class="text-slate-500 truncate pr-1">${group.subLabel}</span>
+              <span class="font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${group.count} 個</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleGroup(groupId) {
+      if (state.selectedGroups.has(groupId)) {
+        state.selectedGroups.delete(groupId);
+      } else {
+        state.selectedGroups.add(groupId);
+      }
+      renderGroupCheckboxes();
+      updateSelectedSummary();
+    }
+
+    function toggleAllGroups() {
+      if (state.selectedGroups.size === GROUPS_CONFIG.length) {
+        state.selectedGroups.clear();
+        showToast('已取消全部選取');
+      } else {
+        GROUPS_CONFIG.forEach(g => state.selectedGroups.add(g.id));
+        showToast('已選取全部 9 個族別（共 41 個元素 / 82 題）');
+      }
+      renderGroupCheckboxes();
+      updateSelectedSummary();
+    }
+
+    function selectAllGroups() {
+      GROUPS_CONFIG.forEach(g => state.selectedGroups.add(g.id));
+      renderGroupCheckboxes();
+      updateSelectedSummary();
+      showToast('已選取全部 9 個族別（共 41 個元素 / 82 題）');
+    }
+
+    function clearAllGroups() {
+      state.selectedGroups.clear();
+      renderGroupCheckboxes();
+      updateSelectedSummary();
+    }
+
+    // 取得目前勾選範圍的元素陣列
+    function getSelectedElements() {
+      return ELEMENTS_DATA.filter(el => state.selectedGroups.has(el.groupId));
+    }
+
+    // 更新底部統計數字與考前速覽表
+    function updateSelectedSummary() {
+      const selected = getSelectedElements();
+      document.getElementById('selected-element-count').textContent = selected.length;
+      document.getElementById('selected-question-count').textContent = selected.length * 2;
+      
+      const toggleAllBtn = document.getElementById('btn-toggle-all-groups');
+      if (toggleAllBtn) {
+        if (state.selectedGroups.size === GROUPS_CONFIG.length) {
+          toggleAllBtn.textContent = '取消全選 (41個元素)';
+          toggleAllBtn.classList.replace('bg-sky-600', 'bg-indigo-600');
+          toggleAllBtn.classList.replace('hover:bg-sky-700', 'hover:bg-indigo-700');
+        } else {
+          toggleAllBtn.textContent = '全部選取 (41個元素)';
+          toggleAllBtn.classList.replace('bg-indigo-600', 'bg-sky-600');
+          toggleAllBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-sky-700');
+        }
+      }
+
+      renderPreviewDrawer(selected);
+    }
+
+    // 展開/收合考前速覽表（使用明確布林狀態與 style.display 避免 CSS class 衝突）
+    function togglePreviewDrawer(forceState) {
+      if (typeof forceState === 'boolean') {
+        state.isPreviewOpen = forceState;
+      } else {
+        state.isPreviewOpen = !state.isPreviewOpen;
+      }
+
+      const drawer = document.getElementById('preview-drawer');
+      const text = document.getElementById('preview-toggle-text');
+      const icon = document.getElementById('preview-toggle-icon');
+
+      if (state.isPreviewOpen) {
+        drawer.style.display = 'block';
+        text.textContent = '收合考前速覽表';
+        icon.textContent = '🔼';
+      } else {
+        drawer.style.display = 'none';
+        text.textContent = '展開考前速覽表';
+        icon.textContent = '📖';
+      }
+    }
+
+    // 判斷元素分類色標（金屬 / 類金屬 / 氣態或液態非金屬 / 固態非金屬）
+    function getElementCategoryBadge(el) {
+      const metalloids = ['B', 'Si', 'As'];
+      const gasLiquidNonMetals = ['H', 'N', 'O', 'F', 'Cl', 'Br', 'He', 'Ne', 'Ar'];
+      const solidNonMetals = ['C', 'P', 'S', 'I'];
+
+      if (metalloids.includes(el.symbol)) {
+        return { bg: 'bg-purple-50 border-purple-200', tag: '類' };
+      }
+      if (gasLiquidNonMetals.includes(el.symbol)) {
+        return { bg: 'bg-sky-50 border-sky-200', tag: '非' };
+      }
+      if (solidNonMetals.includes(el.symbol)) {
+        return { bg: 'bg-emerald-50 border-emerald-200', tag: '非' };
+      }
+      return { bg: 'bg-amber-50/70 border-amber-200', tag: '金' };
+    }
+
+    // 渲染考前速覽表內容
+    function renderPreviewDrawer(selectedElements) {
+      const container = document.getElementById('preview-elements-container');
+      if (selectedElements.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 text-center py-4">請先在上方勾選至少一個族別以檢視元素表</p>';
+        return;
+      }
+
+      let html = '';
+      GROUPS_CONFIG.forEach(group => {
+        if (!state.selectedGroups.has(group.id)) return;
+        const groupEls = selectedElements.filter(el => el.groupId === group.id);
+        html += `
+          <div class="bg-white rounded-xl p-3 border border-slate-200/70">
+            <div class="text-xs font-black text-sky-700 mb-2">${group.label}（${group.subLabel}）</div>
+            <div class="flex flex-wrap gap-2">
+              ${groupEls.map(el => {
+                const styleInfo = getElementCategoryBadge(el);
+                return `
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg ${styleInfo.bg} border text-sm">
+                    <span class="text-[10px] font-mono text-slate-400">${el.atomicNumber}</span>
+                    <span class="font-mono font-bold text-indigo-700">${el.symbol}</span>
+                    <span class="font-bold text-slate-800">${el.name}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    /**
+     * ============================================================================
+     * 4. 題目生成演算法（嚴格符合前後半部與綜合交錯規則）
+     * ============================================================================
+     */
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // 產生 4 選 1 選項（包含 1 個正確答案 + 3 個干擾項，並確保正確答案位置完全隨機均勻）
+    function generateOptions(targetElement, direction) {
+      // 優先從全題庫挑選相似或同類干擾項增加鑑別度
+      const otherElements = ELEMENTS_DATA.filter(el => el.atomicNumber !== targetElement.atomicNumber);
+      
+      // 若為考符號，優先納入符號首字母相同的干擾項（例如 C, Ca, Cl, Co, Cu）並各自隨機洗牌
+      let pool = shuffleArray(otherElements);
+      if (direction === 'NAME_TO_SYMBOL') {
+        const firstChar = targetElement.symbol[0];
+        const similar = shuffleArray(pool.filter(el => el.symbol[0] === firstChar));
+        const rest = shuffleArray(pool.filter(el => el.symbol[0] !== firstChar));
+        pool = [...similar, ...rest];
+      }
+
+      const distractors = shuffleArray(pool.slice(0, 3));
+
+      // 隨機決定正確答案放在 0、1、2、3 哪個位置，且避免與上一題完全相同
+      const candidateIndices = [0, 1, 2, 3].filter(idx => idx !== state.lastCorrectChoiceIndex);
+      const correctIdx = candidateIndices[Math.floor(Math.random() * candidateIndices.length)];
+      state.lastCorrectChoiceIndex = correctIdx;
+
+      const rawOptions = [...distractors];
+      rawOptions.splice(correctIdx, 0, targetElement);
+
+      return rawOptions.map(el => ({
+        value: direction === 'NAME_TO_SYMBOL' ? el.symbol : el.name,
+        label: direction === 'NAME_TO_SYMBOL' ? el.symbol : el.name
+      }));
+    }
+
+    function buildInitialQuestionQueue(elements, quizType) {
+      // 為每個元素建立兩道題目：
+      // 1. NAME_TO_SYMBOL: 給中文名稱 -> 答元素符號
+      // 2. SYMBOL_TO_NAME: 給元素符號 -> 答中文名稱
+
+      if (quizType === 'choice' || quizType === 'fill') {
+        // 前半部全部考「中文名稱 → 元素符號」（內部隨機洗牌）
+        const firstHalf = shuffleArray(elements).map(el => ({
+          uid: `${el.atomicNumber}_N2S`,
+          element: el,
+          direction: 'NAME_TO_SYMBOL',
+          format: quizType, // 'choice' 或 'fill'
+          halfLabel: '前半部：中文名稱 → 元素符號'
+        }));
+
+        // 後半部全部考「元素符號 → 中文名稱」（內部隨機洗牌）
+        const secondHalf = shuffleArray(elements).map(el => ({
+          uid: `${el.atomicNumber}_S2N`,
+          element: el,
+          direction: 'SYMBOL_TO_NAME',
+          format: quizType,
+          halfLabel: '後半部：元素符號 → 中文名稱'
+        }));
+
+        return [...firstHalf, ...secondHalf];
+      } else {
+        // 綜合題型 (mixed)：
+        // 範圍內每個元素都必須考到「中文考符號」與「符號考中文」兩種，
+        // 且兩種方向交錯隨機出現，選擇題與填空題也隨機混合！
+        const allQuestions = [];
+        elements.forEach(el => {
+          allQuestions.push({
+            uid: `${el.atomicNumber}_N2S`,
+            element: el,
+            direction: 'NAME_TO_SYMBOL',
+            format: Math.random() < 0.5 ? 'choice' : 'fill',
+            halfLabel: '綜合交錯出題'
+          });
+          allQuestions.push({
+            uid: `${el.atomicNumber}_S2N`,
+            element: el,
+            direction: 'SYMBOL_TO_NAME',
+            format: Math.random() < 0.5 ? 'choice' : 'fill',
+            halfLabel: '綜合交錯出題'
+          });
+        });
+
+        // 避免同一個元素的兩題緊鄰出現，做一次智慧洗牌
+        let shuffled = shuffleArray(allQuestions);
+        for (let i = 1; i < shuffled.length; i++) {
+          if (shuffled[i].element.atomicNumber === shuffled[i - 1].element.atomicNumber) {
+            // 找後面不同元素的題目交換
+            for (let j = i + 1; j < shuffled.length; j++) {
+              if (shuffled[j].element.atomicNumber !== shuffled[i - 1].element.atomicNumber) {
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                break;
+              }
+            }
+          }
+        }
+        return shuffled;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5. 測驗流程控制與畫面切換
+     * ============================================================================
+     */
+    function switchView(viewId) {
+      ['view-setup', 'view-quiz', 'view-round-summary', 'view-complete'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(viewId).classList.remove('hidden');
+
+      // 控制頂部「重新設定」按鈕顯示
+      const navBtn = document.getElementById('btn-home-nav');
+      if (viewId === 'view-setup') {
+        navBtn.classList.add('hidden');
+      } else {
+        navBtn.classList.remove('hidden');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startQuiz() {
+      const selectedElements = getSelectedElements();
+      if (selectedElements.length === 0) {
+        showToast('⚠️ 請至少勾選一個族別再開始測驗！');
+        return;
+      }
+
+      // 啟動音效上下文（配合瀏覽器使用者互動政策）
+      getAudioContext();
+
+      // 讀取選擇的題型
+      const selectedRadio = document.querySelector('input[name="quizType"]:checked');
+      state.quizType = selectedRadio ? selectedRadio.value : 'choice';
+
+      // 重置狀態
+      state.round = 1;
+      state.currentQueue = buildInitialQuestionQueue(selectedElements, state.quizType);
+      state.currentIndex = 0;
+      state.wrongQueueForNextRound = [];
+      state.isAnswered = false;
+      state.streak = 0;
+      state.maxStreak = 0;
+      state.lastCorrectChoiceIndex = -1;
+      state.initialTotalQuestions = state.currentQueue.length;
+      state.firstRoundCorrectCount = 0;
+      state.mistakeCountsByAtomicNum = {};
+
+      updateComboBadge();
+      switchView('view-quiz');
+      renderCurrentQuestion();
+    }
+
+    function restartSameSettings() {
+      startQuiz();
+    }
+
+    function confirmReturnHome() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function resetToSetup() {
+      closeConfirmModal();
+      switchView('view-setup');
+    }
+
+    /**
+     * ============================================================================
+     * 6. 單題渲染與作答驗證邏輯
+     * ============================================================================
+     */
+    function renderCurrentQuestion() {
+      const q = state.currentQueue[state.currentIndex];
+      state.isAnswered = false;
+
+      // 1. 更新頂部進度資訊
+      const roundBadge = document.getElementById('round-badge');
+      if (state.round === 1) {
+        roundBadge.textContent = '第 1 輪（正式測驗）';
+        roundBadge.className = 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-sky-100 text-sky-800';
+      } else {
+        roundBadge.textContent = `第 ${state.round} 輪（錯題反覆練習）`;
+        roundBadge.className = 'px-3 py-1 rounded-xl text-xs sm:text-sm font-black bg-amber-100 text-amber-800';
+      }
+
+      const stageBadge = document.getElementById('stage-badge');
+      if (state.round > 1) {
+        stageBadge.textContent = q.direction === 'NAME_TO_SYMBOL' ? '錯題重測：中文 → 符號' : '錯題重測：符號 → 中文';
+      } else {
+        stageBadge.textContent = q.halfLabel;
+      }
+
+      const total = state.currentQueue.length;
+      const currentNum = state.currentIndex + 1;
+      const remaining = total - state.currentIndex;
+      document.getElementById('progress-current').textContent = currentNum;
+      document.getElementById('progress-total').textContent = total;
+      document.getElementById('progress-remaining').textContent = remaining;
+      document.getElementById('progress-bar').style.width = `${(currentNum / total) * 100}%`;
+
+      // 2. 更新題目方向與格式標籤
+      const dirTag = document.getElementById('q-direction-tag');
+      const formatTag = document.getElementById('q-format-tag');
+      const promptHint = document.getElementById('q-prompt-hint');
+      const promptMain = document.getElementById('q-prompt-main');
+
+      if (q.direction === 'NAME_TO_SYMBOL') {
+        dirTag.textContent = '中文名稱 ➔ 寫出元素符號';
+        dirTag.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200';
+        promptHint.textContent = q.format === 'choice' ? '請選出此元素的正確「元素符號」：' : '請輸入此元素的正確「元素符號」：';
+        promptMain.textContent = q.element.name;
+        promptMain.classList.remove('font-mono');
+      } else {
+        dirTag.textContent = '元素符號 ➔ 寫出中文名稱';
+        dirTag.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200';
+        promptHint.textContent = q.format === 'choice' ? '請選出此符號的正確「中文名稱」：' : '請輸入此符號的正確「中文名稱」：';
+        promptMain.textContent = q.element.symbol;
+        promptMain.classList.add('font-mono');
+      }
+
+      formatTag.textContent = q.format === 'choice' ? '4選1 選擇題' : '鍵盤填空題';
+
+      // 3. 隱藏回饋區，切換作答介面
+      document.getElementById('feedback-box').classList.add('hidden');
+      const choiceArea = document.getElementById('answer-area-choice');
+      const fillArea = document.getElementById('answer-area-fill');
+
+      if (q.format === 'choice') {
+        choiceArea.classList.remove('hidden');
+        fillArea.classList.add('hidden');
+        renderChoiceButtons(q);
+      } else {
+        choiceArea.classList.add('hidden');
+        fillArea.classList.remove('hidden');
+        setupFillInput(q);
+      }
+    }
+
+    // 渲染 4 個選擇題按鈕
+    function renderChoiceButtons(q) {
+      const container = document.getElementById('answer-area-choice');
+      const options = generateOptions(q.element, q.direction);
+      container.innerHTML = '';
+
+      options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.value = opt.value;
+        btn.onclick = () => handleChoiceSelect(opt.value, btn);
+        btn.className = `choice-btn p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-sky-400 hover:bg-sky-50/50 text-center transition-all active:scale-95 flex items-center justify-center relative group`;
+        
+        const fontClass = q.direction === 'NAME_TO_SYMBOL' ? 'font-mono text-2xl sm:text-3xl font-bold' : 'text-2xl sm:text-3xl font-black';
+        btn.innerHTML = `
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-slate-100 group-hover:bg-sky-100 text-slate-500 group-hover:text-sky-700 text-xs font-bold flex items-center justify-center">
+            ${idx + 1}
+          </span>
+          <span class="${fontClass} text-slate-800">${opt.label}</span>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    // 初始化填空題輸入框
+    function setupFillInput(q) {
+      const input = document.getElementById('fill-input');
+      const submitBtn = document.getElementById('btn-submit-fill');
+      const caseHint = document.getElementById('fill-case-hint');
+
+      input.value = '';
+      input.disabled = false;
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+      if (q.direction === 'NAME_TO_SYMBOL') {
+        input.placeholder = '例如：Fe 或 H';
+        input.classList.add('font-mono');
+        caseHint.classList.remove('hidden');
+      } else {
+        input.placeholder = '請輸入中文字（例如：鐵）';
+        input.classList.remove('font-mono');
+        caseHint.classList.add('hidden');
+      }
+
+      // 自動聚焦方便連續鍵盤輸入
+      setTimeout(() => input.focus(), 50);
+    }
+
+    // 處理選擇題點擊
+    function handleChoiceSelect(selectedValue, clickedBtn) {
+      if (state.isAnswered) return;
+      const q = state.currentQueue[state.currentIndex];
+      const correctAnswer = q.direction === 'NAME_TO_SYMBOL' ? q.element.symbol : q.element.name;
+      const isCorrect = selectedValue === correctAnswer;
+
+      // 鎖定並標記所有選項顏色
+      const allBtns = document.querySelectorAll('.choice-btn');
+      allBtns.forEach(btn => {
+        btn.disabled = true;
+        const val = btn.dataset.value;
+        if (val === correctAnswer) {
+          btn.className = 'choice-btn p-4 sm:p-5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 text-center flex items-center justify-center relative shadow-xs';
+        } else if (btn === clickedBtn && !isCorrect) {
+          btn.className = 'choice-btn p-4 sm:p-5 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-900 text-center flex items-center justify-center relative';
+        } else {
+          btn.className = 'choice-btn p-4 sm:p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/60 text-slate-400 text-center flex items-center justify-center relative opacity-60';
+        }
+      });
+
+      processAnswerResult(isCorrect, selectedValue, correctAnswer, '');
+    }
+
+    // 處理填空題送出
+    function submitFillAnswer() {
+      if (state.isAnswered) return;
+      const input = document.getElementById('fill-input');
+      const userRaw = input.value.trim();
+
+      if (!userRaw) {
+        showToast('請先輸入答案再送出！');
+        input.focus();
+        return;
+      }
+
+      const q = state.currentQueue[state.currentIndex];
+      const correctAnswer = q.direction === 'NAME_TO_SYMBOL' ? q.element.symbol : q.element.name;
+
+      let isCorrect = false;
+      let extraHint = '';
+
+      if (q.direction === 'NAME_TO_SYMBOL') {
+        // 嚴格檢查大小寫（例如 Fe 正確，fe 或 FE 皆判錯並給予提示）
+        if (userRaw === correctAnswer) {
+          isCorrect = true;
+        } else if (userRaw.toLowerCase() === correctAnswer.toLowerCase()) {
+          isCorrect = false;
+          extraHint = `⚠️ 字母拼對了，但大小寫錯誤！元素符號規定「首字母大寫、第二字母小寫」（正確寫法：${correctAnswer}）。`;
+        } else {
+          isCorrect = false;
+        }
+      } else {
+        // 中文名稱比對與常見同音錯別字提示
+        isCorrect = userRaw === correctAnswer;
+        if (!isCorrect) {
+          const homophoneHints = {
+            '氫': ['輕', '清', '青', '傾'],
+            '鋰': ['理', '里', '裡', '禮', '李'],
+            '鈉': ['納', '那', '吶'],
+            '鉀': ['甲', '假', '賈'],
+            '銫': ['色', '瑟', '澀'],
+            '鎂': ['美', '每', '妹'],
+            '鈣': ['蓋', '概'],
+            '鋇': ['貝', '倍', '備', '背'],
+            '鐳': ['雷', '壘', '累'],
+            '鈦': ['太', '態', '泰'],
+            '鉻': ['各', '個', '格'],
+            '鎢': ['烏', '屋', '污', '無'],
+            '錳': ['猛', '夢', '孟'],
+            '鐵': ['帖', '貼'],
+            '鈷': ['古', '鼓', '谷', '骨', '股'],
+            '鎳': ['涅', '聶', '孽'],
+            '鉑': ['博', '伯', '泊', '薄'],
+            '銅': ['同', '童', '桐'],
+            '銀': ['迎', '吟', '營'],
+            '金': ['今', '斤', '筋'],
+            '鋅': ['新', '心', '辛', '欣', '鎮'],
+            '鎘': ['隔', '格', '葛'],
+            '汞': ['拱', '共', '貢'],
+            '硼': ['朋', '棚', '彭', '膨'],
+            '鋁': ['旅', '履', '侶', '屢'],
+            '碳': ['炭', '探', '嘆'],
+            '矽': ['夕', '西', '吸', '稀', '希', '錫'],
+            '錫': ['西', '吸', '稀', '矽'],
+            '鉛': ['千', '遷', '簽', '牽'],
+            '氮': ['淡', '蛋', '但', '彈'],
+            '磷': ['林', '臨', '鄰', '鱗'],
+            '砷': ['身', '伸', '深', '申'],
+            '氧': ['養', '仰', '癢'],
+            '硫': ['流', '留', '劉', '瘤'],
+            '氟': ['福', '服', '浮', '符', '伏'],
+            '氯': ['綠', '錄', '慮', '濾'],
+            '溴': ['臭', '秀', '袖', '繡'],
+            '碘': ['點', '典', '電'],
+            '氦': ['害', '孩', '海', '駭'],
+            '氖': ['乃', '奶', '耐', '奈'],
+            '氬': ['亞', '雅', '啞', '壓']
+          };
+          const typos = homophoneHints[correctAnswer] || [];
+          if (typos.includes(userRaw)) {
+            extraHint = `⚠️ 讀音對了，但國字寫錯囉！正確的化學元素名稱寫作「${correctAnswer}」。`;
+          }
+        }
+      }
+
+      // 鎖定輸入框
+      input.disabled = true;
+      const submitBtn = document.getElementById('btn-submit-fill');
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+      processAnswerResult(isCorrect, userRaw, correctAnswer, extraHint);
+    }
+
+    // 更新右上角連對 Combo 徽章
+    function updateComboBadge() {
+      const badge = document.getElementById('combo-badge');
+      const countEl = document.getElementById('combo-count');
+      if (!badge || !countEl) return;
+
+      if (state.streak >= 2) {
+        badge.style.display = 'inline-flex';
+        countEl.textContent = state.streak;
+        badge.classList.remove('combo-pop');
+        void badge.offsetWidth;
+        badge.classList.add('combo-pop');
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    // 隨機產生正向鼓勵標題
+    function getEncouragingTitle(streak) {
+      if (streak >= 10) {
+        const superMsgs = [
+          `🔥 連對 ${streak} 題！簡直是週期表大師！`,
+          `👑 連對 ${streak} 題！理化段考穩拿高分啦！`
+        ];
+        return superMsgs[Math.floor(Math.random() * superMsgs.length)];
+      }
+      if (streak >= 5) {
+        const highMsgs = [
+          `🚀 連對 ${streak} 題！勢如破竹，太強了！`,
+          `🌟 連對 ${streak} 題！記憶力大爆發！`
+        ];
+        return highMsgs[Math.floor(Math.random() * highMsgs.length)];
+      }
+      if (streak >= 3) {
+        const midMsgs = [
+          `🔥 連對 ${streak} 題！手感火熱，繼續保持！`,
+          `⚡ 連對 ${streak} 題！反應超快，好厲害！`
+        ];
+        return midMsgs[Math.floor(Math.random() * midMsgs.length)];
+      }
+
+      const normalMsgs = [
+        '太棒了！精準命中 ✨',
+        '秒殺！理化小天才 🔥',
+        '記憶力超強，繼續保持！🌟',
+        '漂亮！元素符號難不倒你 👏',
+        '完全正確！離滿分又更近一步 💯'
+      ];
+      return normalMsgs[Math.floor(Math.random() * normalMsgs.length)];
+    }
+
+    // 統一處理作答結果、錯題紀錄與顯示回饋卡片
+    function processAnswerResult(isCorrect, userAnswer, correctAnswer, extraHint) {
+      state.isAnswered = true;
+      const q = state.currentQueue[state.currentIndex];
+
+      if (isCorrect) {
+        state.streak++;
+        if (state.streak > state.maxStreak) {
+          state.maxStreak = state.streak;
+        }
+        playCorrectSound(state.streak);
+        updateComboBadge();
+
+        if (state.round === 1) {
+          state.firstRoundCorrectCount++;
+        }
+      } else {
+        state.streak = 0;
+        playWrongSound();
+        updateComboBadge();
+
+        // 加入下一輪錯題清單（答錯則繼續留在下一輪直到答對為止）
+        state.wrongQueueForNextRound.push(q);
+
+        // 累計該元素的錯誤次數供排行榜使用
+        const num = q.element.atomicNumber;
+        state.mistakeCountsByAtomicNum[num] = (state.mistakeCountsByAtomicNum[num] || 0) + 1;
+
+        // 卡片震動提示
+        const card = document.getElementById('question-card');
+        card.classList.remove('shake');
+        void card.offsetWidth; // 觸發重繪
+        card.classList.add('shake');
+      }
+
+      // 顯示即時回饋區
+      const fbBox = document.getElementById('feedback-box');
+      const fbIcon = document.getElementById('feedback-icon');
+      const fbTitle = document.getElementById('feedback-title');
+      const fbDetail = document.getElementById('feedback-detail');
+      const fbInfo = document.getElementById('feedback-element-info');
+      const nextBtn = document.getElementById('btn-next-question');
+
+      fbBox.classList.remove('hidden');
+
+      if (isCorrect) {
+        fbBox.className = 'mt-6 rounded-2xl p-5 border-2 border-emerald-200 bg-emerald-50/90 text-emerald-950 fade-in';
+        fbIcon.className = 'w-10 h-10 rounded-2xl bg-emerald-500 flex items-center justify-center shrink-0 text-white font-black text-xl';
+        fbIcon.textContent = '✓';
+        fbTitle.textContent = getEncouragingTitle(state.streak);
+        fbTitle.className = 'text-lg font-black text-emerald-800';
+        fbDetail.textContent = q.direction === 'NAME_TO_SYMBOL' 
+          ? `「${q.element.name}」的元素符號正是 ${q.element.symbol}。`
+          : `符號「${q.element.symbol}」的中文名稱正是 ${q.element.name}。`;
+        nextBtn.className = 'w-full sm:w-auto px-6 py-3.5 rounded-xl font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5 shrink-0';
+      } else {
+        fbBox.className = 'mt-6 rounded-2xl p-5 border-2 border-rose-200 bg-rose-50/90 text-rose-950 fade-in';
+        fbIcon.className = 'w-10 h-10 rounded-2xl bg-rose-500 flex items-center justify-center shrink-0 text-white font-black text-xl';
+        fbIcon.textContent = '💪';
+        fbTitle.textContent = '沒關係，這題先標記起來，下一輪再把它拿下來！';
+        fbTitle.className = 'text-base sm:text-lg font-black text-rose-800';
+        fbDetail.innerHTML = `你的答案：<span class="line-through font-bold text-rose-700">${escapeHtml(userAnswer)}</span> ｜ 正確答案：<span class="font-black text-emerald-700 text-base underline decoration-2">${correctAnswer}</span>${extraHint ? `<br><span class="text-xs font-bold text-amber-800 mt-1 inline-block">${extraHint}</span>` : ''}`;
+        nextBtn.className = 'w-full sm:w-auto px-6 py-3.5 rounded-xl font-black text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5 shrink-0';
+      }
+
+      fbInfo.textContent = `原子序 ${q.element.atomicNumber} ｜ ${q.element.groupLabel} ｜ ${q.element.symbol} ${q.element.name}`;
+
+      // 更新下一題按鈕文字（若為本輪最後一題）
+      const isLastInRound = state.currentIndex === state.currentQueue.length - 1;
+      nextBtn.querySelector('span:first-child').textContent = isLastInRound ? '查看本輪結果' : '下一題';
+    }
+
+    // 前往下一題或結束本輪
+    function nextQuestion() {
+      if (!state.isAnswered) return;
+
+      if (state.currentIndex < state.currentQueue.length - 1) {
+        state.currentIndex++;
+        renderCurrentQuestion();
+      } else {
+        finishCurrentRound();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7. 單輪結算與錯題循環進入下一輪
+     * ============================================================================
+     */
+    function finishCurrentRound() {
+      // 若本輪沒有任何錯題 -> 全部通關！
+      if (state.wrongQueueForNextRound.length === 0) {
+        showCompletionScreen();
+        return;
+      }
+
+      // 若仍有錯題 -> 顯示單輪錯題摘要並準備進入下一輪
+      document.getElementById('round-summary-title').textContent = `第 ${state.round} 輪測驗結束！`;
+      document.getElementById('round-wrong-count').textContent = state.wrongQueueForNextRound.length;
+      document.getElementById('btn-start-next-round').textContent = `進入第 ${state.round + 1} 輪（錯題反覆練習 ${state.wrongQueueForNextRound.length} 題）➔`;
+
+      const listContainer = document.getElementById('round-wrong-list');
+      listContainer.innerHTML = state.wrongQueueForNextRound.map(q => `
+        <div class="bg-white p-3 rounded-xl border border-rose-200/80 flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-slate-400 mr-1.5">${q.direction === 'NAME_TO_SYMBOL' ? '中→符' : '符→中'}</span>
+            <span class="font-black text-slate-800">${q.element.name}</span>
+            <span class="font-mono font-bold text-indigo-600 ml-1">(${q.element.symbol})</span>
+          </div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${q.element.groupLabel}</span>
+        </div>
+      `).join('');
+
+      switchView('view-round-summary');
+    }
+
+    // 開始下一輪（只針對上一輪答錯的題目洗牌後重測）
+    function startNextRound() {
+      state.round++;
+      state.currentQueue = shuffleArray(state.wrongQueueForNextRound);
+      state.wrongQueueForNextRound = [];
+      state.currentIndex = 0;
+      state.isAnswered = false;
+
+      switchView('view-quiz');
+      renderCurrentQuestion();
+    }
+
+    /**
+     * ============================================================================
+     * 8. 最終通關結算與錯題排行榜
+     * ============================================================================
+     */
+    function showCompletionScreen() {
+      playVictorySound();
+      launchConfetti();
+
+      document.getElementById('stat-rounds').textContent = state.round;
+      const accuracy = Math.round((state.firstRoundCorrectCount / state.initialTotalQuestions) * 100);
+      document.getElementById('stat-accuracy').textContent = accuracy;
+      document.getElementById('stat-total-q').textContent = state.initialTotalQuestions;
+
+      const rankingList = document.getElementById('mistake-ranking-list');
+      const entries = Object.entries(state.mistakeCountsByAtomicNum)
+        .map(([atomicNum, count]) => ({
+          element: ELEMENTS_DATA.find(el => el.atomicNumber === Number(atomicNum)),
+          count
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      if (entries.length === 0) {
+        rankingList.innerHTML = `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center text-emerald-800 font-bold text-sm">
+            🎉 太神啦！你一題都沒有錯，一次就 100% 完美通關！
+          </div>
+        `;
+      } else {
+        rankingList.innerHTML = entries.map((item, idx) => {
+          const rankBadgeColor = idx === 0 
+            ? 'bg-rose-500 text-white' 
+            : idx === 1 
+              ? 'bg-orange-400 text-white' 
+              : idx === 2 
+                ? 'bg-amber-400 text-slate-900' 
+                : 'bg-slate-200 text-slate-700';
+
+          return `
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="w-7 h-7 rounded-lg ${rankBadgeColor} font-black text-xs flex items-center justify-center shrink-0">
+                  ${idx + 1}
+                </span>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-black text-lg text-indigo-700">${item.element.symbol}</span>
+                    <span class="font-black text-base text-slate-900">${item.element.name}</span>
+                    <span class="text-xs text-slate-400">原子序 ${item.element.atomicNumber}</span>
+                  </div>
+                  <div class="text-xs text-slate-500">${item.element.groupLabel}</div>
+                </div>
+              </div>
+              <div class="px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-black text-xs">
+                錯 ${item.count} 次
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      switchView('view-complete');
+    }
+
+    /**
+     * ============================================================================
+     * 8.5 全數通關彩帶慶祝動畫 (Confetti)
+     * ============================================================================
+     */
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.classList.remove('hidden');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#0284C7', '#10B981', '#F59E0B', '#6366F1', '#EC4899', '#14B8A6'];
+      const particles = Array.from({ length: 90 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 10 + 6,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speedY: Math.random() * 3.5 + 2.2,
+        speedX: Math.random() * 2 - 1,
+        angle: Math.random() * 360,
+        spin: Math.random() * 8 - 4
+      }));
+
+      let frame = 0;
+      const maxFrames = 160;
+
+      function animateConfetti() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        particles.forEach(p => {
+          p.y += p.speedY;
+          p.x += p.speedX;
+          p.angle += p.spin;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.angle * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = Math.max(0, 1 - frame / maxFrames);
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+
+        if (frame < maxFrames) {
+          requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.classList.add('hidden');
+        }
+      }
+
+      requestAnimationFrame(animateConfetti);
+    }
+
+    /**
+     * ============================================================================
+     * 9. 鍵盤快捷鍵與輔助工具
+     * ============================================================================
+     */
+    function setupGlobalKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        const quizView = document.getElementById('view-quiz');
+        if (quizView.classList.contains('hidden')) return;
+
+        // 按 Enter 鍵：若未作答且為填空題則送出；若已作答則前往下一題
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (state.isAnswered) {
+            nextQuestion();
+          } else {
+            const q = state.currentQueue[state.currentIndex];
+            if (q && q.format === 'fill') {
+              submitFillAnswer();
+            }
+          }
+          return;
+        }
+
+        // 選擇題支援數字鍵 1~4 快速作答
+        if (!state.isAnswered && ['1', '2', '3', '4'].includes(e.key)) {
+          const q = state.currentQueue[state.currentIndex];
+          if (q && q.format === 'choice') {
+            const btns = document.querySelectorAll('.choice-btn');
+            const idx = Number(e.key) - 1;
+            if (btns[idx]) {
+              btns[idx].click();
+            }
+          }
+        }
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = msg;
+      container.classList.remove('opacity-0', '-translate-y-2');
+      container.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.classList.add('opacity-0', '-translate-y-2');
+        container.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 頁面載入完成初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      renderGroupCheckboxes();
+      updateSelectedSummary();
+      setupGlobalKeyboardShortcuts();
+    });
+  </script>
+</body>
+</html>
