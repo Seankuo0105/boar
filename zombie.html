@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>零號感染：無限末日</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090d12;
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .skill-btn {
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+    .skill-btn:active {
+      transform: scale(0.92);
+    }
+    .upgrade-btn {
+      transition: all 0.15s ease;
+    }
+    .upgrade-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: rgba(74, 222, 128, 0.75);
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.28);
+    }
+    .upgrade-btn:active:not(:disabled) {
+      transform: translateY(0px) scale(0.97);
+    }
+    .upgrade-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    @keyframes transformPulse {
+      0% { opacity: 0; }
+      25% { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+    .transform-flash {
+      animation: transformPulse 1.4s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+  <!-- 主遊戲畫布 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 變異全螢幕脈衝特效層 -->
+  <div id="transformOverlay" class="hidden fixed inset-0 z-20 pointer-events-none bg-gradient-to-br from-emerald-500/70 via-lime-400/50 to-purple-700/70"></div>
+
+  <!-- 頂部與底部 HUD 介面 -->
+  <div id="hud" class="hidden fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-2 sm:p-4">
+    <!-- 上方資訊列 -->
+    <div class="flex items-start justify-between gap-2 w-full">
+      <!-- 左上：角色模式、HP、感染度 / DNA -->
+      <div class="flex flex-col gap-2 pointer-events-auto">
+        <div class="glass-panel rounded-2xl p-2.5 sm:p-3.5 flex flex-col gap-2 min-w-[195px] sm:min-w-[260px]">
+          <!-- 模式標籤與總感染數 -->
+          <div class="flex items-center justify-between gap-2">
+            <span id="modeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-sky-500/20 text-sky-300 border border-sky-400/40">
+              🧑 人類倖存者
+            </span>
+            <span class="text-xs font-bold text-slate-300">
+              ☣️ 總感染：<strong id="totalInfectedText" class="text-emerald-400">0</strong>
+            </span>
+          </div>
+
+          <!-- 生命值條 -->
+          <div>
+            <div class="flex justify-between items-center text-xs font-bold mb-1">
+              <span class="text-slate-300">❤️ 生命值 HP</span>
+              <span id="hpText" class="text-slate-200">100 / 100</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+              <div id="hpBar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- 人類模式專用：玩家感染度進度條 -->
+          <div id="humanInfectionBox">
+            <div class="flex justify-between items-center text-xs font-bold mb-1">
+              <span class="text-lime-400">☣️ 體內感染度</span>
+              <span id="playerInfText" class="text-lime-300 font-black">0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-lime-500/40">
+              <div id="playerInfBar" class="h-full bg-gradient-to-r from-lime-400 via-yellow-400 to-emerald-500 transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div id="humanInfHint" class="text-[10px] text-slate-400 mt-1">
+              逃離零號實驗體，或被咬感染以化身殭屍！
+            </div>
+          </div>
+
+          <!-- 殭屍模式專用：突變 DNA 數值 -->
+          <div id="zombieDnaBox" class="hidden flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-xl border border-emerald-500/30">
+            <span class="text-emerald-400 font-black text-xs sm:text-sm">🧬 突變 DNA</span>
+            <span id="dnaText" class="font-black text-amber-300 text-sm sm:text-base">0</span>
+          </div>
+        </div>
+
+        <!-- 效能與區塊休眠監控小工具 -->
+        <div class="glass-panel rounded-xl px-2.5 py-1.5 text-[10px] sm:text-[11px] font-mono text-slate-300 flex flex-col gap-0.5 max-w-[260px]">
+          <div class="flex justify-between items-center border-b border-slate-700/70 pb-0.5 mb-0.5">
+            <span class="text-emerald-400 font-bold">⚙️ 區塊休眠監控</span>
+            <span id="fpsText" class="text-amber-300 font-bold">60 FPS</span>
+          </div>
+          <div class="flex justify-between">
+            <span>目前區塊：</span>
+            <span id="chunkCoordText" class="text-sky-300 font-bold">(0, 0)</span>
+          </div>
+          <div class="flex justify-between">
+            <span>活躍 / 封存區塊：</span>
+            <span><strong id="activeChunkText" class="text-emerald-400">9</strong> / <strong id="savedChunkText" class="text-slate-400">0</strong></span>
+          </div>
+          <div class="flex justify-between">
+            <span>活躍 / 休眠實體：</span>
+            <span><strong id="activeEntText" class="text-emerald-400">0</strong> / <strong id="frozenEntText" class="text-slate-400">0</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右上：音效按鈕 + 雷達小地圖 -->
+      <div class="flex flex-col items-end gap-2 pointer-events-auto">
+        <button id="muteBtn" class="glass-panel rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold hover:bg-slate-800 transition flex items-center gap-1.5">
+          <span id="muteIcon">🔊</span>
+          <span class="hidden sm:inline">音效</span>
+        </button>
+
+        <div class="glass-panel rounded-2xl p-1.5 border border-emerald-500/30">
+          <canvas id="minimapCanvas" width="150" height="150" class="rounded-xl block w-[112px] h-[112px] sm:w-[150px] sm:h-[150px] bg-slate-950"></canvas>
+          <div class="text-[10px] text-center text-slate-400 mt-0.5 font-bold tracking-wider">3×3 活躍區塊雷達</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中央浮動事件橫幅 -->
+    <div id="bannerMsg" class="self-center pointer-events-none opacity-0 transition-opacity duration-500 glass-panel px-5 py-2.5 rounded-2xl border border-emerald-500/50 text-center max-w-md">
+      <div id="bannerTitle" class="text-base sm:text-xl font-black text-emerald-400 tracking-wide"></div>
+      <div id="bannerSub" class="text-xs sm:text-sm text-slate-200 mt-0.5"></div>
+    </div>
+
+    <!-- 下方控制與升級列 -->
+    <div class="flex items-end justify-between gap-2 w-full">
+      <!-- 左下：虛擬搖桿 -->
+      <div id="joystickZone" class="pointer-events-auto relative w-28 h-28 sm:w-32 sm:h-32 rounded-full glass-panel border-2 border-slate-600/50 flex items-center justify-center touch-none">
+        <div class="text-[10px] text-slate-400 absolute bottom-2 font-bold pointer-events-none">移動搖桿</div>
+        <div id="joystickKnob" class="w-12 h-12 rounded-full bg-gradient-to-br from-sky-400 to-sky-700 border-2 border-sky-200 shadow-lg pointer-events-none transition-transform duration-75"></div>
+      </div>
+
+      <!-- 中下：殭屍專屬病毒進化升級列（變異後顯示） -->
+      <div id="upgradeBar" class="hidden glass-panel rounded-2xl p-1.5 sm:p-2 pointer-events-auto flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[52vw] sm:max-w-none">
+        <button id="upgSpeed" class="upgrade-btn bg-slate-900/90 border border-slate-700 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center min-w-[68px] sm:min-w-[94px]">
+          <span class="text-xs sm:text-sm font-black text-emerald-300">⚡移動速度</span>
+          <span class="text-[10px] text-slate-400" id="upgSpeedLv">Lv.1 [1]</span>
+          <span class="text-[11px] font-bold text-amber-300 mt-0.5" id="upgSpeedCost">🧬 3</span>
+        </button>
+        <button id="upgBite" class="upgrade-btn bg-slate-900/90 border border-slate-700 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center min-w-[68px] sm:min-w-[94px]">
+          <span class="text-xs sm:text-sm font-black text-rose-300">🦷撕咬感染</span>
+          <span class="text-[10px] text-slate-400" id="upgBiteLv">Lv.1 [2]</span>
+          <span class="text-[11px] font-bold text-amber-300 mt-0.5" id="upgBiteCost">🧬 4</span>
+        </button>
+        <button id="upgSpread" class="upgrade-btn bg-slate-900/90 border border-slate-700 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center min-w-[68px] sm:min-w-[94px]">
+          <span class="text-xs sm:text-sm font-black text-lime-300">☣️病毒加速</span>
+          <span class="text-[10px] text-slate-400" id="upgSpreadLv">Lv.1 [3]</span>
+          <span class="text-[11px] font-bold text-amber-300 mt-0.5" id="upgSpreadCost">🧬 4</span>
+        </button>
+        <button id="upgArmor" class="upgrade-btn bg-slate-900/90 border border-slate-700 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center min-w-[68px] sm:min-w-[94px]">
+          <span class="text-xs sm:text-sm font-black text-purple-300">🛡️突變護甲</span>
+          <span class="text-[10px] text-slate-400" id="upgArmorLv">Lv.1 [4]</span>
+          <span class="text-[11px] font-bold text-amber-300 mt-0.5" id="upgArmorCost">🧬 3</span>
+        </button>
+      </div>
+
+      <!-- 右下：主動技能按鈕 -->
+      <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+        <!-- 殭屍專屬：屍潮嚎叫 (E) -->
+        <button id="howlBtn" class="hidden skill-btn relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-900 border-2 border-purple-400/70 shadow-lg flex flex-col items-center justify-center overflow-hidden">
+          <div id="howlCdOverlay" class="absolute inset-0 bg-slate-950/80 origin-bottom transition-all" style="height: 0%"></div>
+          <span class="text-xl sm:text-2xl z-10">📢</span>
+          <span class="text-[10px] sm:text-xs font-black z-10 text-purple-100">嚎叫 [E]</span>
+        </button>
+
+        <!-- 通用主技能：人類=衝刺閃避 / 殭屍=飛撲撕咬 (Space) -->
+        <button id="dashBtn" class="skill-btn relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-sky-600 to-blue-900 border-2 border-sky-400/80 shadow-xl flex flex-col items-center justify-center overflow-hidden">
+          <div id="dashCdOverlay" class="absolute inset-0 bg-slate-950/80 origin-bottom transition-all" style="height: 0%"></div>
+          <span id="dashIcon" class="text-2xl sm:text-3xl z-10">🏃</span>
+          <span id="dashLabel" class="text-[11px] sm:text-xs font-black z-10 text-sky-100">衝刺 [空白]</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 開始與玩法說明畫面 -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/88 backdrop-blur-md p-4">
+    <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 border border-emerald-500/40 text-center flex flex-col gap-5">
+      <div>
+        <div class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold mb-2">
+          ☣️ 無限程序化地圖 × 區塊休眠防卡引擎 ☣️
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-sky-400 via-emerald-400 to-lime-300 bg-clip-text text-transparent">
+          零號感染：無限末日
+        </h1>
+        <p class="text-slate-300 text-sm sm:text-base mt-2 leading-relaxed">
+          你一開始只是秘密實驗室中的一名<strong>普通人類</strong>。零號實驗體剛剛衝破培養槽！你可以選擇逃亡，或是被咬傷感染——一旦感染度達到 100%，你將化身為殭屍，在無限延伸的城市中散播末日！
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-xs sm:text-sm bg-slate-900/75 p-4 rounded-2xl border border-slate-700/60">
+        <div class="flex items-start gap-2">
+          <span class="text-lg">☣️</span>
+          <div><strong class="text-lime-300">漸進感染機制：</strong>首次被咬增加 <strong>+10</strong> 感染度並開始自動上升；每次再咬皆 <strong>+10</strong>，達 100% 立即變異！</div>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="text-lg">🌍</span>
+          <div><strong class="text-sky-300">無限地圖防卡：</strong>僅模擬玩家周圍 3×3 區塊，遠離的區塊會自動<strong>封存休眠</strong>，返回時完美還原狀態！</div>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="text-lg">🕹️</span>
+          <div><strong class="text-emerald-300">操作方式：</strong>WASD / 方向鍵（或左下虛擬搖桿）移動，空白鍵衝刺/飛撲，E 鍵屍潮嚎叫，1~4 鍵進化升級。</div>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="text-lg">🐗</span>
+          <div><strong class="text-amber-300">世界生態：</strong>城市街區、公園（有免疫病毒的山豬）、商業廣場與武裝警察臨檢站！</div>
+        </div>
+      </div>
+
+      <button id="startBtn" class="w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-lime-500 hover:from-emerald-400 hover:to-lime-400 text-slate-950 font-black text-lg sm:text-xl shadow-lg shadow-emerald-500/30 transition transform hover:scale-[1.02] active:scale-[0.98]">
+        進入實驗室：開始生存 ☣️
+      </button>
+    </div>
+  </div>
+
+  <!-- 遊戲結束結算畫面 -->
+  <div id="endScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/88 backdrop-blur-md p-4">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-6 sm:p-8 border border-rose-500/40 text-center flex flex-col gap-5">
+      <div>
+        <div class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/50 text-rose-300 text-xs font-bold mb-2">
+          💀 生命終結 💀
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-black text-rose-400">你倒在了末日中</h2>
+        <p id="endDesc" class="text-slate-300 text-sm mt-2">
+          武裝警力的火力過於猛烈！善用掩體、飛撲撕咬回血與屍潮嚎叫，再次席捲無限城市！
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 bg-slate-900/80 p-4 rounded-2xl border border-slate-700/60 text-sm">
+        <div class="flex flex-col">
+          <span class="text-slate-400 text-xs">存活時間</span>
+          <span id="statTime" class="text-xl font-black text-slate-100">00:00</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-slate-400 text-xs">總感染人數</span>
+          <span id="statInfected" class="text-xl font-black text-emerald-400">0</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-slate-400 text-xs">探索區塊數</span>
+          <span id="statChunks" class="text-xl font-black text-sky-400">0</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-slate-400 text-xs">最終形態</span>
+          <span id="statForm" class="text-xl font-black text-lime-400">殭屍</span>
+        </div>
+      </div>
+
+      <button id="restartBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-lime-500 hover:from-emerald-400 hover:to-lime-400 text-slate-950 font-black text-lg shadow-lg transition transform hover:scale-[1.02] active:scale-[0.98]">
+        重新開始 🔄
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 零號感染：無限末日 (Patient Zero: Infinite Apocalypse)
+     * 單檔 HTML5 Canvas 2D 無限地圖 + 區塊休眠封存 + 漸進感染系統
+     * =========================================================================
+     */
+
+    // --- 1. 音效合成器 (Web Audio API) ---
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playBite() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.16);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      playInfectionPulse() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.25);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+
+      playTransformRoar() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(90, now);
+        osc.frequency.exponentialRampToValueAtTime(280, now + 0.35);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 1.05);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 1.1);
+      }
+
+      playDash() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.18);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(850, now);
+        filter.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      playHowl() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.25);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.75);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.78);
+      }
+
+      playGunshot() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.09);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      playUpgrade() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [440, 554.37, 659.25].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.12, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.2);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.2);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // --- 2. 遊戲常數與確定性亂數產生器 ---
+    const CHUNK_SIZE = 900;
+    const BITE_COOLDOWN = 0.6; // 每次被咬後的短暫間隔，讓 +10 感染清晰可讀
+    const BASE_BITE_INFECTION = 10;
+    const BASE_PASSIVE_RATE = 2.5; // 首次被咬後每秒自動上升感染度
+
+    function chunkKey(cx, cy) {
+      return `${cx},${cy}`;
+    }
+
+    // 確定性雜湊與 Mulberry32 PRNG，確保相同座標區塊的地形與建築永遠一致
+    function createChunkRNG(cx, cy) {
+      let seed = (cx * 374761393 + cy * 668265263) ^ 0x5bf03635;
+      seed = (seed ^ (seed >>> 13)) * 1274126177;
+      seed = seed ^ (seed >>> 16);
+      return function () {
+        seed |= 0;
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function dist(x1, y1, x2, y2) {
+      return Math.hypot(x2 - x1, y2 - y1);
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    // --- 3. DOM 參照與核心狀態 ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const minimapCanvas = document.getElementById('minimapCanvas');
+    const miniCtx = minimapCanvas.getContext('2d');
+
+    const hudEl = document.getElementById('hud');
+    const startScreen = document.getElementById('startScreen');
+    const endScreen = document.getElementById('endScreen');
+
+    let gameState = 'START'; // START, PLAYING, GAMEOVER
+    let lastTime = 0;
+    let elapsedTime = 0;
+    let fpsCounter = 60;
+    let fpsFrames = 0;
+    let fpsTimer = 0;
+    let bannerTimer = 0;
+    let pulseSoundTimer = 0;
+
+    let camera = { x: 0, y: 0, shake: 0 };
+
+    // 玩家物件（一開始是人類！）
+    let player = null;
+
+    // 無限地圖區塊管理
+    // activeChunks: Map<"cx,cy", ChunkObject> (僅存玩家周圍 3x3)
+    // savedChunks: Map<"cx,cy", Array<SerializedEntity>> (已離開的封存休眠區塊)
+    let activeChunks = new Map();
+    let savedChunks = new Map();
+    let visitedChunkKeys = new Set();
+
+    // 暫時性全域特效（僅存在於視野內）
+    let bullets = [];
+    let particles = [];
+    let floatingTexts = [];
+    let shockwaves = [];
+    let afterimages = [];
+
+    // 統計與升級
+    let dna = 0;
+    let totalInfected = 0;
+    let upgrades = {
+      speed: { lv: 1, max: 6, baseCost: 3 },
+      bite: { lv: 1, max: 6, baseCost: 4 },
+      spread: { lv: 1, max: 6, baseCost: 4 },
+      armor: { lv: 1, max: 6, baseCost: 3 }
+    };
+
+    // 輸入
+    const keys = {};
+    const joystick = { active: false, id: null, dx: 0, dy: 0, maxDist: 40 };
+
+    // --- 4. 區塊程序化生成與休眠封存系統 ---
+    function generateChunkTerrain(cx, cy) {
+      const rng = createChunkRNG(cx, cy);
+      const ox = cx * CHUNK_SIZE;
+      const oy = cy * CHUNK_SIZE;
+      const obstacles = [];
+      const props = []; // 樹木、池塘、培養槽、長椅等非碰撞或裝飾物
+
+      // Chunk (0, 0) 固定為秘密實驗室起點
+      if (cx === 0 && cy === 0) {
+        // 實驗室收容室牆壁（右側留寬敞出口）
+        obstacles.push(
+          { x: ox + 120, y: oy + 120, w: 460, h: 22, type: 'labWall' },
+          { x: ox + 120, y: oy + 520, w: 460, h: 22, type: 'labWall' },
+          { x: ox + 120, y: oy + 120, w: 22, h: 422, type: 'labWall' },
+          { x: ox + 558, y: oy + 120, w: 22, h: 145, type: 'labWall' },
+          { x: ox + 558, y: oy + 395, w: 22, h: 147, type: 'labWall' }
+        );
+        props.push(
+          { type: 'pod', x: ox + 220, y: oy + 220, broken: true }, // 零號實驗體破槽處
+          { type: 'pod', x: ox + 340, y: oy + 220, broken: false },
+          { type: 'pod', x: ox + 220, y: oy + 440, broken: false },
+          { type: 'pod', x: ox + 340, y: oy + 440, broken: false }
+        );
+        return { biome: 'lab', obstacles, props };
+      }
+
+      // 其他區塊依確定性機率決定生態
+      const roll = rng();
+      let biome = 'city';
+      if (roll < 0.24) biome = 'park';
+      else if (roll < 0.42) biome = 'plaza';
+      else if (roll < 0.56) biome = 'checkpoint';
+
+      if (biome === 'city') {
+        const bColors = ['#334155', '#3f3f46', '#1e293b', '#374151'];
+        const labels = ['公寓', '商辦', '超商', '診所', '倉庫', '住宅'];
+        // 四象限放建築物，中間留十字大道
+        const slots = [
+          { x: ox + 110, y: oy + 110, w: 230, h: 210 },
+          { x: ox + 560, y: oy + 110, w: 230, h: 210 },
+          { x: ox + 110, y: oy + 560, w: 230, h: 210 },
+          { x: ox + 560, y: oy + 560, w: 230, h: 210 }
+        ];
+        for (const s of slots) {
+          if (rng() < 0.8) {
+            const c = bColors[Math.floor(rng() * bColors.length)];
+            obstacles.push({
+              x: s.x + (rng() - 0.5) * 20,
+              y: s.y + (rng() - 0.5) * 20,
+              w: s.w - rng() * 35,
+              h: s.h - rng() * 35,
+              type: 'building',
+              color: c,
+              label: labels[Math.floor(rng() * labels.length)]
+            });
+          }
+        }
+      } else if (biome === 'park') {
+        // 公園池塘與樹木
+        props.push({ type: 'pond', x: ox + 450, y: oy + 450, rx: 110, ry: 80 });
+        for (let i = 0; i < 12; i++) {
+          const tx = ox + 90 + rng() * (CHUNK_SIZE - 180);
+          const ty = oy + 90 + rng() * (CHUNK_SIZE - 180);
+          if (dist(tx, ty, ox + 450, oy + 450) > 135) {
+            props.push({ type: 'tree', x: tx, y: ty, r: 22 + rng() * 14 });
+          }
+        }
+        props.push({ type: 'bench', x: ox + 300, y: oy + 320 });
+        props.push({ type: 'bench', x: ox + 600, y: oy + 580 });
+      } else if (biome === 'plaza') {
+        // 商業廣場中央噴水池與兩側商店
+        obstacles.push(
+          { x: ox + 100, y: oy + 100, w: 240, h: 160, type: 'building', color: '#334155', label: '購物中心' },
+          { x: ox + 560, y: oy + 620, w: 240, h: 160, type: 'building', color: '#1e293b', label: '百貨大樓' }
+        );
+        props.push({ type: 'pond', x: ox + 450, y: oy + 450, rx: 75, ry: 75 });
+      } else if (biome === 'checkpoint') {
+        // 警察臨檢站路障
+        obstacles.push(
+          { x: ox + 120, y: oy + 120, w: 220, h: 180, type: 'building', color: '#1e293b', label: '警政哨所' },
+          { x: ox + 360, y: oy + 410, w: 70, h: 24, type: 'barricade' },
+          { x: ox + 510, y: oy + 410, w: 70, h: 24, type: 'barricade' }
+        );
+      }
+
+      return { biome, obstacles, props };
+    }
+
+    function spawnInitialChunkEntities(cx, cy, terrain) {
+      const rng = createChunkRNG(cx + 991, cy - 733);
+      const ox = cx * CHUNK_SIZE;
+      const oy = cy * CHUNK_SIZE;
+      const entities = [];
+      const civilianColors = ['#38bdf8', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#e2e8f0'];
+
+      const safePos = () => {
+        for (let tries = 0; tries < 25; tries++) {
+          const x = ox + 70 + rng() * (CHUNK_SIZE - 140);
+          const y = oy + 70 + rng() * (CHUNK_SIZE - 140);
+          let hit = false;
+          for (const ob of terrain.obstacles) {
+            if (x > ob.x - 24 && x < ob.x + ob.w + 24 && y > ob.y - 24 && y < ob.y + ob.h + 24) {
+              hit = true;
+              break;
+            }
+          }
+          if (!hit) return { x, y };
+        }
+        return { x: ox + CHUNK_SIZE / 2, y: oy + CHUNK_SIZE / 2 };
+      };
+
+      if (cx === 0 && cy === 0) {
+        // 零號實驗體 NPC 殭屍：從破損培養槽甦醒
+        entities.push(createZombieEntity(ox + 235, oy + 260, true));
+        // 實驗室內科學家
+        for (let i = 0; i < 5; i++) {
+          entities.push(createHumanEntity(
+            ox + 350 + rng() * 180,
+            oy + 180 + rng() * 280,
+            'scientist',
+            '#f8fafc'
+          ));
+        }
+        // 實驗室外一般民眾
+        for (let i = 0; i < 6; i++) {
+          entities.push(createHumanEntity(
+            ox + 630 + rng() * 210,
+            oy + 120 + rng() * 680,
+            'civilian',
+            civilianColors[i % civilianColors.length]
+          ));
+        }
+        return entities;
+      }
+
+      // 其他區塊生成人類、警衛與山豬
+      const humanCount = terrain.biome === 'plaza' ? 10 : (terrain.biome === 'park' ? 6 : 8);
+      for (let i = 0; i < humanCount; i++) {
+        const p = safePos();
+        entities.push(createHumanEntity(p.x, p.y, 'civilian', civilianColors[Math.floor(rng() * civilianColors.length)]));
+      }
+
+      if (terrain.biome === 'checkpoint') {
+        for (let i = 0; i < 3; i++) {
+          const p = safePos();
+          entities.push(createHumanEntity(p.x, p.y, i === 0 ? 'swat' : 'guard', i === 0 ? '#0f172a' : '#2563eb'));
+        }
+      } else if (rng() < 0.35) {
+        const p = safePos();
+        entities.push(createHumanEntity(p.x, p.y, 'guard', '#2563eb'));
+      }
+
+      if (terrain.biome === 'park' && rng() < 0.75) {
+        const p = safePos();
+        entities.push({
+          type: 'boar',
+          x: p.x,
+          y: p.y,
+          r: 15,
+          angle: rng() * Math.PI * 2,
+          speed: 70,
+          wanderTimer: 1.5,
+          animPhase: rng() * 10
+        });
+      }
+
+      return entities;
+    }
+
+    function createHumanEntity(x, y, role, color) {
+      return {
+        type: 'human',
+        role, // scientist, civilian, guard, swat
+        color,
+        x, y,
+        r: role === 'swat' ? 16 : 14,
+        hp: role === 'swat' ? 80 : (role === 'guard' ? 55 : 35),
+        maxHp: role === 'swat' ? 80 : (role === 'guard' ? 55 : 35),
+        speed: role === 'swat' ? 115 : (role === 'guard' ? 110 : 118),
+        infection: 0,
+        isInfected: false,
+        biteCd: 0,
+        angle: Math.random() * Math.PI * 2,
+        wanderTimer: Math.random() * 2,
+        shootCd: 0.6 + Math.random() * 0.6,
+        animPhase: Math.random() * 10
+      };
+    }
+
+    function createZombieEntity(x, y, isPatientZero = false) {
+      return {
+        type: 'zombie',
+        isPatientZero,
+        x, y,
+        r: isPatientZero ? 18 : 14,
+        hp: isPatientZero ? 220 : 60,
+        maxHp: isPatientZero ? 220 : 60,
+        speed: isPatientZero ? 162 : 138,
+        angle: Math.random() * Math.PI * 2,
+        buffTimer: 0,
+        attackCd: 0,
+        animPhase: Math.random() * 10
+      };
+    }
+
+    // 序列化：將區塊內實體壓縮成極輕量純資料物件，釋放運算負擔
+    function serializeEntity(e) {
+      if (e.type === 'human') {
+        return {
+          type: 'human', role: e.role, color: e.color,
+          x: Math.round(e.x), y: Math.round(e.y),
+          hp: Math.round(e.hp), maxHp: e.maxHp,
+          infection: Number(e.infection.toFixed(1)),
+          isInfected: e.isInfected
+        };
+      } else if (e.type === 'zombie') {
+        return {
+          type: 'zombie', isPatientZero: !!e.isPatientZero,
+          x: Math.round(e.x), y: Math.round(e.y),
+          hp: Math.round(e.hp), maxHp: e.maxHp
+        };
+      } else {
+        return { type: 'boar', x: Math.round(e.x), y: Math.round(e.y) };
+      }
+    }
+
+    // 反序列化：玩家重返區塊時，完美還原原本的實體狀態
+    function deserializeEntity(data) {
+      if (data.type === 'human') {
+        const h = createHumanEntity(data.x, data.y, data.role, data.color);
+        h.hp = data.hp;
+        h.maxHp = data.maxHp;
+        h.infection = data.infection;
+        h.isInfected = data.isInfected;
+        return h;
+      } else if (data.type === 'zombie') {
+        const z = createZombieEntity(data.x, data.y, data.isPatientZero);
+        z.hp = data.hp;
+        z.maxHp = data.maxHp;
+        return z;
+      } else {
+        return {
+          type: 'boar', x: data.x, y: data.y, r: 15,
+          angle: Math.random() * Math.PI * 2, speed: 70,
+          wanderTimer: 1.5, animPhase: 0
+        };
+      }
+    }
+
+    // 動態載入 / 休眠封存區塊（僅保留玩家周圍 3x3 活躍）
+    function syncActiveChunks() {
+      const pcx = Math.floor(player.x / CHUNK_SIZE);
+      const pcy = Math.floor(player.y / CHUNK_SIZE);
+
+      // 1) 將距離超過 1 (Chebyshev distance > 1) 的區塊立即休眠封存
+      for (const [key, chunk] of activeChunks.entries()) {
+        if (Math.abs(chunk.cx - pcx) > 1 || Math.abs(chunk.cy - pcy) > 1) {
+          savedChunks.set(key, chunk.entities.map(serializeEntity));
+          activeChunks.delete(key);
+        }
+      }
+
+      // 2) 載入玩家周圍 3x3 區塊
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const cx = pcx + dx;
+          const cy = pcy + dy;
+          const key = chunkKey(cx, cy);
+          if (!activeChunks.has(key)) {
+            visitedChunkKeys.add(key);
+            const terrain = generateChunkTerrain(cx, cy);
+            let entities;
+            if (savedChunks.has(key)) {
+              // 從封存狀態還原，並自封存池移出
+              entities = savedChunks.get(key).map(deserializeEntity);
+              savedChunks.delete(key);
+            } else {
+              entities = spawnInitialChunkEntities(cx, cy, terrain);
+            }
+            activeChunks.set(key, { cx, cy, key, terrain, entities });
+          }
+        }
+      }
+    }
+
+    // --- 5. 碰撞與輔助函式 ---
+    function resolveObstacles(entity) {
+      const ecx = Math.floor(entity.x / CHUNK_SIZE);
+      const ecy = Math.floor(entity.y / CHUNK_SIZE);
+
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const chunk = activeChunks.get(chunkKey(ecx + dx, ecy + dy));
+          if (!chunk) continue;
+          for (const ob of chunk.terrain.obstacles) {
+            const closestX = clamp(entity.x, ob.x, ob.x + ob.w);
+            const closestY = clamp(entity.y, ob.y, ob.y + ob.h);
+            const rx = entity.x - closestX;
+            const ry = entity.y - closestY;
+            const dSq = rx * rx + ry * ry;
+            if (dSq < entity.r * entity.r) {
+              const d = Math.sqrt(dSq) || 0.001;
+              const overlap = entity.r - d;
+              entity.x += (rx / d) * overlap;
+              entity.y += (ry / d) * overlap;
+            }
+          }
+        }
+      }
+    }
+
+    function isPointInAnyActiveObstacle(x, y) {
+      const cx = Math.floor(x / CHUNK_SIZE);
+      const cy = Math.floor(y / CHUNK_SIZE);
+      const chunk = activeChunks.get(chunkKey(cx, cy));
+      if (!chunk) return false;
+      for (const ob of chunk.terrain.obstacles) {
+        if (x >= ob.x && x <= ob.x + ob.w && y >= ob.y && y <= ob.y + ob.h) return true;
+      }
+      return false;
+    }
+
+    function showBanner(title, sub) {
+      document.getElementById('bannerTitle').textContent = title;
+      document.getElementById('bannerSub').textContent = sub;
+      document.getElementById('bannerMsg').style.opacity = '1';
+      bannerTimer = 3.5;
+    }
+
+    function spawnParticles(x, y, color, count = 10, speed = 110) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.3 + Math.random() * 0.7) * speed;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2.5 + Math.random() * 3.5,
+          color,
+          life: 0.4 + Math.random() * 0.4,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color = '#a3e635', size = 14) {
+      floatingTexts.push({ x, y, text, color, size, vy: -36, life: 1.1, maxLife: 1.1 });
+    }
+
+    // --- 6. 感染與變異核心邏輯 ---
+    function applyBiteToHuman(target, extraInfection = 0, isPlayerTarget = false) {
+      if (target.biteCd > 0) return false;
+      target.biteCd = BITE_COOLDOWN;
+
+      const amount = BASE_BITE_INFECTION + extraInfection;
+      target.isInfected = true;
+      target.infection = Math.min(100, target.infection + amount);
+
+      sound.playBite();
+      spawnParticles(target.x, target.y, '#84cc16', 10, 110);
+      spawnParticles(target.x, target.y, '#ef4444', 5, 80);
+      spawnFloatingText(target.x, target.y - 22, `+${amount} 感染!`, '#bef264', 15);
+
+      if (isPlayerTarget) {
+        camera.shake = 7;
+        target.hurtFlash = 0.25;
+      }
+      return true;
+    }
+
+    function transformPlayerToZombie() {
+      player.isZombie = true;
+      player.infection = 100;
+      player.maxHp = 150;
+      player.hp = 150;
+      player.baseSpeed = 205;
+      totalInfected++;
+
+      sound.playTransformRoar();
+      camera.shake = 16;
+      spawnParticles(player.x, player.y, '#4ade80', 36, 220);
+      shockwaves.push({ x: player.x, y: player.y, r: 15, maxR: 320, alpha: 1, color: '#4ade80' });
+
+      // 全螢幕變異脈衝特效
+      const overlay = document.getElementById('transformOverlay');
+      overlay.classList.remove('hidden', 'transform-flash');
+      void overlay.offsetWidth;
+      overlay.classList.add('transform-flash');
+
+      // 切換 HUD 為殭屍模式
+      const modeBadge = document.getElementById('modeBadge');
+      modeBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+      modeBadge.textContent = '🧟 殭屍模式 (已變異)';
+
+      document.getElementById('hpBar').className = 'h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150';
+      document.getElementById('humanInfectionBox').classList.add('hidden');
+      document.getElementById('zombieDnaBox').classList.remove('hidden');
+      document.getElementById('upgradeBar').classList.remove('hidden');
+      document.getElementById('howlBtn').classList.remove('hidden');
+
+      const dashBtn = document.getElementById('dashBtn');
+      dashBtn.className = 'skill-btn relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-rose-600 to-red-900 border-2 border-rose-400/80 shadow-xl flex flex-col items-center justify-center overflow-hidden';
+      document.getElementById('dashIcon').textContent = '🩸';
+      document.getElementById('dashLabel').textContent = '飛撲 [空白]';
+
+      document.getElementById('joystickKnob').className = 'w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-700 border-2 border-emerald-200 shadow-lg pointer-events-none transition-transform duration-75';
+
+      updateUpgradeUI();
+      showBanner('☣️ 病毒完全侵蝕！你已化身為殭屍！', '撕咬人類累積感染度，使用 [E] 嚎叫號召屍潮，席捲無限城市！');
+    }
+
+    function transformHumanNpcToZombie(chunk, index, h) {
+      sound.playBite();
+      spawnParticles(h.x, h.y, '#4ade80', 18, 150);
+      spawnFloatingText(h.x, h.y - 24, '☣️ 變異完成!', '#4ade80', 15);
+      totalInfected++;
+
+      if (player.isZombie) {
+        const gain = h.role === 'swat' ? 4 : (h.role === 'guard' ? 2 : 1);
+        dna += gain;
+        spawnFloatingText(h.x, h.y - 40, `+${gain} DNA`, '#fde047', 13);
+        updateUpgradeUI();
+      }
+
+      chunk.entities[index] = createZombieEntity(h.x, h.y, false);
+    }
+
+    // --- 7. 技能與升級 ---
+    function triggerDash() {
+      if (gameState !== 'PLAYING' || !player || player.dashCd > 0) return;
+      sound.playDash();
+      player.dashTimer = player.isZombie ? 0.24 : 0.20;
+      player.dashMaxCd = player.isZombie ? 2.6 : 3.2;
+      player.dashCd = player.dashMaxCd;
+      player.dashDirX = Math.cos(player.angle);
+      player.dashDirY = Math.sin(player.angle);
+      camera.shake = 5;
+      spawnParticles(player.x, player.y, player.isZombie ? '#f43f5e' : '#38bdf8', 8, 100);
+    }
+
+    function triggerHowl() {
+      if (gameState !== 'PLAYING' || !player || !player.isZombie || player.howlCd > 0) return;
+      sound.playHowl();
+      player.howlCd = player.howlMaxCd;
+      camera.shake = 8;
+      shockwaves.push({ x: player.x, y: player.y, r: 20, maxR: 420, alpha: 1, color: '#c084fc' });
+
+      let count = 0;
+      for (const chunk of activeChunks.values()) {
+        for (const e of chunk.entities) {
+          if (e.type === 'zombie' && dist(player.x, player.y, e.x, e.y) <= 450) {
+            e.buffTimer = 6.0;
+            count++;
+          }
+        }
+      }
+      spawnFloatingText(player.x, player.y - 28, `📢 屍潮狂暴 (${count})`, '#d8b4fe', 16);
+    }
+
+    function getUpgradeCost(key) {
+      const u = upgrades[key];
+      return u.baseCost + (u.lv - 1) * 3;
+    }
+
+    function buyUpgrade(key) {
+      if (gameState !== 'PLAYING' || !player || !player.isZombie) return;
+      const u = upgrades[key];
+      const cost = getUpgradeCost(key);
+      if (u.lv >= u.max || dna < cost) return;
+
+      dna -= cost;
+      u.lv++;
+      sound.playUpgrade();
+
+      if (key === 'speed') {
+        player.baseSpeed = 205 + (u.lv - 1) * 18;
+        spawnFloatingText(player.x, player.y - 24, '⚡ 移動速度提升!', '#6ee7b7', 15);
+      } else if (key === 'bite') {
+        spawnFloatingText(player.x, player.y - 24, '🦷 撕咬感染力 +5!', '#fda4af', 15);
+      } else if (key === 'spread') {
+        spawnFloatingText(player.x, player.y - 24, '☣️ 病毒擴散加速!', '#bef264', 15);
+      } else if (key === 'armor') {
+        player.maxHp += 35;
+        player.hp = Math.min(player.maxHp, player.hp + 60);
+        spawnFloatingText(player.x, player.y - 24, '🛡️ 突變護甲 +HP!', '#d8b4fe', 15);
+      }
+      updateUpgradeUI();
+    }
+
+    function updateUpgradeUI() {
+      const map = [
+        { key: 'speed', btn: 'upgSpeed', lv: 'upgSpeedLv', cost: 'upgSpeedCost', k: '1' },
+        { key: 'bite', btn: 'upgBite', lv: 'upgBiteLv', cost: 'upgBiteCost', k: '2' },
+        { key: 'spread', btn: 'upgSpread', lv: 'upgSpreadLv', cost: 'upgSpreadCost', k: '3' },
+        { key: 'armor', btn: 'upgArmor', lv: 'upgArmorLv', cost: 'upgArmorCost', k: '4' }
+      ];
+      for (const item of map) {
+        const u = upgrades[item.key];
+        const c = getUpgradeCost(item.key);
+        const btn = document.getElementById(item.btn);
+        document.getElementById(item.lv).textContent = u.lv >= u.max ? 'MAX' : `Lv.${u.lv} [${item.k}]`;
+        document.getElementById(item.cost).textContent = u.lv >= u.max ? '已滿級' : `🧬 ${c}`;
+        btn.disabled = (u.lv >= u.max || dna < c);
+      }
+    }
+
+    // --- 8. 初始化與重置 ---
+    function initGame() {
+      elapsedTime = 0;
+      dna = 0;
+      totalInfected = 0;
+      activeChunks.clear();
+      savedChunks.clear();
+      visitedChunkKeys.clear();
+      bullets = [];
+      particles = [];
+      floatingTexts = [];
+      shockwaves = [];
+      afterimages = [];
+
+      upgrades = {
+        speed: { lv: 1, max: 6, baseCost: 3 },
+        bite: { lv: 1, max: 6, baseCost: 4 },
+        spread: { lv: 1, max: 6, baseCost: 4 },
+        armor: { lv: 1, max: 6, baseCost: 3 }
+      };
+
+      // 玩家出生在 Chunk (0, 0) 秘密實驗室內，初始為普通人類
+      player = {
+        x: 420,
+        y: 330,
+        r: 16,
+        angle: 0,
+        isZombie: false,
+        hp: 100,
+        maxHp: 100,
+        infection: 0,
+        isInfected: false,
+        biteCd: 0,
+        baseSpeed: 195,
+        dashTimer: 0,
+        dashCd: 0,
+        dashMaxCd: 3.2,
+        dashDirX: 1,
+        dashDirY: 0,
+        howlCd: 0,
+        howlMaxCd: 7.5,
+        hurtFlash: 0,
+        animPhase: 0
+      };
+
+      // 重置 HUD 為人類模式
+      const modeBadge = document.getElementById('modeBadge');
+      modeBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-sky-500/20 text-sky-300 border border-sky-400/40';
+      modeBadge.textContent = '🧑 人類倖存者';
+      document.getElementById('hpBar').className = 'h-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-150';
+      document.getElementById('humanInfectionBox').classList.remove('hidden');
+      document.getElementById('zombieDnaBox').classList.add('hidden');
+      document.getElementById('upgradeBar').classList.add('hidden');
+      document.getElementById('howlBtn').classList.add('hidden');
+
+      const dashBtn = document.getElementById('dashBtn');
+      dashBtn.className = 'skill-btn relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-sky-600 to-blue-900 border-2 border-sky-400/80 shadow-xl flex flex-col items-center justify-center overflow-hidden';
+      document.getElementById('dashIcon').textContent = '🏃';
+      document.getElementById('dashLabel').textContent = '衝刺 [空白]';
+      document.getElementById('joystickKnob').className = 'w-12 h-12 rounded-full bg-gradient-to-br from-sky-400 to-sky-700 border-2 border-sky-200 shadow-lg pointer-events-none transition-transform duration-75';
+
+      syncActiveChunks();
+      camera.x = player.x - canvas.width / 2;
+      camera.y = player.y - canvas.height / 2;
+
+      showBanner('⚠️ 實驗室收容失效！', '零號實驗體已破槽而出！逃跑，或被咬感染以化身為殭屍！');
+    }
+
+    // --- 9. 主更新迴圈 ---
+    function update(dt) {
+      if (gameState !== 'PLAYING') return;
+
+      elapsedTime += dt;
+      fpsFrames++;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        fpsCounter = Math.round(fpsFrames / fpsTimer);
+        fpsFrames = 0;
+        fpsTimer = 0;
+      }
+
+      if (bannerTimer > 0) {
+        bannerTimer -= dt;
+        if (bannerTimer <= 0) document.getElementById('bannerMsg').style.opacity = '0';
+      }
+
+      // --- 玩家移動與冷卻 ---
+      let mx = 0, my = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (joystick.active) {
+        mx = joystick.dx;
+        my = joystick.dy;
+      }
+
+      const len = Math.hypot(mx, my);
+      if (len > 0.05) {
+        mx /= Math.max(1, len);
+        my /= Math.max(1, len);
+        if (player.dashTimer <= 0) player.angle = Math.atan2(my, mx);
+        player.animPhase += dt * 10;
+      }
+
+      if (player.dashCd > 0) player.dashCd = Math.max(0, player.dashCd - dt);
+      if (player.howlCd > 0) player.howlCd = Math.max(0, player.howlCd - dt);
+      if (player.biteCd > 0) player.biteCd = Math.max(0, player.biteCd - dt);
+      if (player.hurtFlash > 0) player.hurtFlash -= dt;
+
+      if (player.dashTimer > 0) {
+        player.dashTimer -= dt;
+        const dashSpeed = player.baseSpeed * 2.75;
+        player.x += player.dashDirX * dashSpeed * dt;
+        player.y += player.dashDirY * dashSpeed * dt;
+        afterimages.push({ x: player.x, y: player.y, isZombie: player.isZombie, alpha: 0.5 });
+      } else {
+        player.x += mx * player.baseSpeed * dt;
+        player.y += my * player.baseSpeed * dt;
+      }
+
+      // 同步活躍 3x3 區塊並封存遠方區塊
+      syncActiveChunks();
+      resolveObstacles(player);
+
+      // 玩家人類模式：感染度自動上升與變異判定
+      if (!player.isZombie && player.isInfected) {
+        player.infection = Math.min(100, player.infection + BASE_PASSIVE_RATE * dt);
+        pulseSoundTimer += dt;
+        if (pulseSoundTimer >= 1.5) {
+          pulseSoundTimer = 0;
+          sound.playInfectionPulse();
+          spawnParticles(player.x, player.y, '#84cc16', 3, 45);
+        }
+        if (player.infection >= 100) {
+          transformPlayerToZombie();
+        }
+      }
+
+      // 玩家殭屍模式：護甲微幅自然回血
+      if (player.isZombie && upgrades.armor.lv > 1 && player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + (upgrades.armor.lv - 1) * 1.2 * dt);
+      }
+
+      // 攝影機平滑跟隨（無限世界無邊界限制）
+      const targetCamX = player.x - canvas.width / 2;
+      const targetCamY = player.y - canvas.height / 2;
+      camera.x += (targetCamX - camera.x) * Math.min(1, dt * 8);
+      camera.y += (targetCamY - camera.y) * Math.min(1, dt * 8);
+      if (camera.shake > 0) camera.shake = Math.max(0, camera.shake - dt * 25);
+
+      // 收集目前所有活躍實體（僅 3x3 區塊內）供 AI 索敵
+      const activeHumans = [];
+      const activeZombies = [];
+      for (const chunk of activeChunks.values()) {
+        for (const e of chunk.entities) {
+          if (e.type === 'human') activeHumans.push(e);
+          else if (e.type === 'zombie') activeZombies.push(e);
+        }
+      }
+
+      const passiveSpreadRate = BASE_PASSIVE_RATE + (player.isZombie ? (upgrades.spread.lv - 1) * 1.6 : 0);
+      const playerExtraBite = player.isZombie ? (upgrades.bite.lv - 1) * 5 : 0;
+
+      // 跨區塊遷移暫存佇列
+      const migrations = [];
+
+      // --- 更新活躍區塊內的所有實體 ---
+      for (const chunk of activeChunks.values()) {
+        for (let i = chunk.entities.length - 1; i >= 0; i--) {
+          const e = chunk.entities[i];
+
+          if (e.type === 'human') {
+            if (e.biteCd > 0) e.biteCd = Math.max(0, e.biteCd - dt);
+
+            // 已感染人類：感染度自動上升
+            if (e.isInfected) {
+              e.infection = Math.min(100, e.infection + passiveSpreadRate * dt);
+              if (Math.random() < dt * 2.5) {
+                spawnParticles(e.x, e.y, '#84cc16', 1, 30);
+              }
+              if (e.infection >= 100) {
+                transformHumanNpcToZombie(chunk, i, e);
+                continue;
+              }
+            }
+
+            // 尋找最近的威脅（NPC 殭屍，或已變異的玩家）
+            let nearestZ = null;
+            let minZDist = (e.role === 'guard' || e.role === 'swat') ? 340 : 250;
+            if (player.isZombie) {
+              const dp = dist(e.x, e.y, player.x, player.y);
+              if (dp < minZDist) { minZDist = dp; nearestZ = player; }
+            }
+            for (const z of activeZombies) {
+              const dz = dist(e.x, e.y, z.x, z.y);
+              if (dz < minZDist) { minZDist = dz; nearestZ = z; }
+            }
+
+            const isArmed = e.role === 'guard' || e.role === 'swat';
+            if (nearestZ) {
+              if (isArmed) {
+                const ang = Math.atan2(nearestZ.y - e.y, nearestZ.x - e.x);
+                e.angle = ang;
+                if (minZDist < 170) {
+                  e.x -= Math.cos(ang) * e.speed * 0.8 * dt;
+                  e.y -= Math.sin(ang) * e.speed * 0.8 * dt;
+                  e.animPhase += dt * 8;
+                }
+                e.shootCd -= dt;
+                if (e.shootCd <= 0) {
+                  e.shootCd = e.role === 'swat' ? 0.55 : 0.95;
+                  fireBullet(e, ang);
+                }
+              } else {
+                const fleeAng = Math.atan2(e.y - nearestZ.y, e.x - nearestZ.x);
+                e.angle = fleeAng;
+                e.x += Math.cos(fleeAng) * (e.speed * 1.12) * dt;
+                e.y += Math.sin(fleeAng) * (e.speed * 1.12) * dt;
+                e.animPhase += dt * 11;
+              }
+            } else {
+              e.wanderTimer -= dt;
+              if (e.wanderTimer <= 0) {
+                e.wanderTimer = 1.6 + Math.random() * 2.4;
+                e.angle = Math.random() * Math.PI * 2;
+              }
+              e.x += Math.cos(e.angle) * (e.speed * 0.42) * dt;
+              e.y += Math.sin(e.angle) * (e.speed * 0.42) * dt;
+              e.animPhase += dt * 4;
+            }
+
+            resolveObstacles(e);
+
+            // 若玩家是殭屍，檢查玩家撕咬人類
+            if (player.isZombie) {
+              const reach = e.r + player.r + (player.dashTimer > 0 ? 12 : 4);
+              if (dist(e.x, e.y, player.x, player.y) < reach) {
+                if (applyBiteToHuman(e, playerExtraBite, false)) {
+                  // 殭屍咬人回血
+                  player.hp = Math.min(player.maxHp, player.hp + 6);
+                  if (e.infection >= 100) {
+                    transformHumanNpcToZombie(chunk, i, e);
+                    continue;
+                  }
+                }
+              }
+            }
+          } else if (e.type === 'zombie') {
+            if (e.buffTimer > 0) e.buffTimer -= dt;
+            if (e.attackCd > 0) e.attackCd -= dt;
+
+            // 尋找最近的人類目標（包含人類狀態的玩家！）
+            let target = null;
+            let minDist = e.buffTimer > 0 ? 680 : 420;
+            if (!player.isZombie) {
+              const dp = dist(e.x, e.y, player.x, player.y);
+              if (dp < minDist) { minDist = dp; target = player; }
+            }
+            for (const h of activeHumans) {
+              const dh = dist(e.x, e.y, h.x, h.y);
+              if (dh < minDist) { minDist = dh; target = h; }
+            }
+
+            const spd = e.speed * (e.buffTimer > 0 ? 1.4 : 1.0);
+            if (target) {
+              const ang = Math.atan2(target.y - e.y, target.x - e.x);
+              e.angle = ang;
+              e.x += Math.cos(ang) * spd * dt;
+              e.y += Math.sin(ang) * spd * dt;
+              e.animPhase += dt * 9;
+
+              // 撕咬判定
+              if (dist(e.x, e.y, target.x, target.y) < e.r + target.r + 4) {
+                if (target === player) {
+                  applyBiteToHuman(player, 0, true);
+                } else {
+                  applyBiteToHuman(target, 0, false);
+                }
+              }
+            } else if (player.isZombie) {
+              // 玩家是殭屍且附近無人類時，跟隨玩家
+              const dp = dist(e.x, e.y, player.x, player.y);
+              if (dp > 120 && dp < 650) {
+                const ang = Math.atan2(player.y - e.y, player.x - e.x);
+                e.angle = ang;
+                e.x += Math.cos(ang) * (spd * 0.85) * dt;
+                e.y += Math.sin(ang) * (spd * 0.85) * dt;
+                e.animPhase += dt * 7;
+              }
+            }
+
+            resolveObstacles(e);
+          } else if (e.type === 'boar') {
+            // 免疫山豬：悠閒漫步，殭屍完全無視牠
+            e.wanderTimer -= dt;
+            if (e.wanderTimer <= 0) {
+              e.wanderTimer = 1.8 + Math.random() * 2.5;
+              e.angle = Math.random() * Math.PI * 2;
+            }
+            e.x += Math.cos(e.angle) * e.speed * dt;
+            e.y += Math.sin(e.angle) * e.speed * dt;
+            e.animPhase += dt * 7;
+            resolveObstacles(e);
+          }
+
+          // 檢查實體是否跨越到其他區塊
+          const ncx = Math.floor(e.x / CHUNK_SIZE);
+          const ncy = Math.floor(e.y / CHUNK_SIZE);
+          if (ncx !== chunk.cx || ncy !== chunk.cy) {
+            migrations.push({ entity: e, targetKey: chunkKey(ncx, ncy) });
+            chunk.entities.splice(i, 1);
+          }
+        }
+      }
+
+      // 執行跨區塊實體歸屬轉移
+      for (const m of migrations) {
+        if (activeChunks.has(m.targetKey)) {
+          activeChunks.get(m.targetKey).entities.push(m.entity);
+        } else {
+          // 走到非活躍區塊時直接封存進 savedChunks
+          const arr = savedChunks.get(m.targetKey) || [];
+          arr.push(serializeEntity(m.entity));
+          savedChunks.set(m.targetKey, arr);
+        }
+      }
+
+      // --- 更新子彈 ---
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+
+        if (b.life <= 0 || isPointInAnyActiveObstacle(b.x, b.y)) {
+          spawnParticles(b.x, b.y, '#fbbf24', 3, 55);
+          bullets.splice(i, 1);
+          continue;
+        }
+
+        // 擊中殭屍狀態的玩家
+        if (player.isZombie && dist(b.x, b.y, player.x, player.y) < player.r + 4) {
+          player.hp -= b.dmg;
+          player.hurtFlash = 0.2;
+          camera.shake = 5;
+          spawnParticles(player.x, player.y, '#ef4444', 6, 85);
+          bullets.splice(i, 1);
+          if (player.hp <= 0) {
+            endGame();
+            return;
+          }
+          continue;
+        }
+
+        // 擊中活躍 NPC 殭屍
+        let hitZ = false;
+        const bcx = Math.floor(b.x / CHUNK_SIZE);
+        const bcy = Math.floor(b.y / CHUNK_SIZE);
+        const bChunk = activeChunks.get(chunkKey(bcx, bcy));
+        if (bChunk) {
+          for (let j = bChunk.entities.length - 1; j >= 0; j--) {
+            const z = bChunk.entities[j];
+            if (z.type === 'zombie' && dist(b.x, b.y, z.x, z.y) < z.r + 4) {
+              z.hp -= b.dmg;
+              spawnParticles(z.x, z.y, '#4ade80', 4, 65);
+              if (z.hp <= 0) {
+                spawnParticles(z.x, z.y, '#16a34a', 10, 95);
+                bChunk.entities.splice(j, 1);
+              }
+              bullets.splice(i, 1);
+              hitZ = true;
+              break;
+            }
+          }
+        }
+        if (hitZ) continue;
+      }
+
+      // --- 更新視覺特效 ---
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.93;
+        p.vy *= 0.93;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const f = floatingTexts[i];
+        f.y += f.vy * dt;
+        f.life -= dt;
+        if (f.life <= 0) floatingTexts.splice(i, 1);
+      }
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const s = shockwaves[i];
+        s.r += 580 * dt;
+        s.alpha = Math.max(0, 1 - s.r / s.maxR);
+        if (s.r >= s.maxR) shockwaves.splice(i, 1);
+      }
+      for (let i = afterimages.length - 1; i >= 0; i--) {
+        afterimages[i].alpha -= dt * 2.6;
+        if (afterimages[i].alpha <= 0) afterimages.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function fireBullet(shooter, angle) {
+      sound.playGunshot();
+      const spread = (Math.random() - 0.5) * 0.1;
+      const spd = shooter.role === 'swat' ? 540 : 440;
+      bullets.push({
+        x: shooter.x + Math.cos(angle) * 18,
+        y: shooter.y + Math.sin(angle) * 18,
+        vx: Math.cos(angle + spread) * spd,
+        vy: Math.sin(angle + spread) * spd,
+        dmg: shooter.role === 'swat' ? 13 : 8,
+        life: 1.0
+      });
+    }
+
+    function updateHUD() {
+      const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
+      document.getElementById('hpBar').style.width = `${hpPct}%`;
+      document.getElementById('hpText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+      document.getElementById('totalInfectedText').textContent = totalInfected;
+
+      if (!player.isZombie) {
+        const inf = Math.round(player.infection);
+        document.getElementById('playerInfText').textContent = `${inf}%`;
+        document.getElementById('playerInfBar').style.width = `${inf}%`;
+        document.getElementById('humanInfHint').textContent = player.isInfected
+          ? '⚠️ 病毒正在體內擴散！達 100% 將化身為殭屍！'
+          : '逃離零號實驗體，或被咬感染以化身殭屍！';
+      } else {
+        document.getElementById('dnaText').textContent = dna;
+        document.getElementById('howlCdOverlay').style.height = `${(player.howlCd / player.howlMaxCd) * 100}%`;
+      }
+
+      document.getElementById('dashCdOverlay').style.height = `${(player.dashCd / player.dashMaxCd) * 100}%`;
+
+      // 更新區塊休眠監控數據
+      const pcx = Math.floor(player.x / CHUNK_SIZE);
+      const pcy = Math.floor(player.y / CHUNK_SIZE);
+      let activeEntCount = 0;
+      for (const c of activeChunks.values()) activeEntCount += c.entities.length;
+      let frozenEntCount = 0;
+      for (const arr of savedChunks.values()) frozenEntCount += arr.length;
+
+      document.getElementById('fpsText').textContent = `${fpsCounter} FPS`;
+      document.getElementById('chunkCoordText').textContent = `(${pcx}, ${pcy})`;
+      document.getElementById('activeChunkText').textContent = activeChunks.size;
+      document.getElementById('savedChunkText').textContent = savedChunks.size;
+      document.getElementById('activeEntText').textContent = activeEntCount;
+      document.getElementById('frozenEntText').textContent = frozenEntCount;
+    }
+
+    function endGame() {
+      gameState = 'GAMEOVER';
+      hudEl.classList.add('hidden');
+      endScreen.classList.remove('hidden');
+
+      const mins = String(Math.floor(elapsedTime / 60)).padStart(2, '0');
+      const secs = String(Math.floor(elapsedTime % 60)).padStart(2, '0');
+      document.getElementById('statTime').textContent = `${mins}:${secs}`;
+      document.getElementById('statInfected').textContent = totalInfected;
+      document.getElementById('statChunks').textContent = visitedChunkKeys.size;
+      document.getElementById('statForm').textContent = player.isZombie ? '🧟 殭屍' : '🧑 人類';
+    }
+
+    // --- 10. 繪製系統 ---
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      const shakeX = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+      const shakeY = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+      ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+      // 1) 繪製所有活躍區塊的地板、道路、裝飾與建築
+      for (const chunk of activeChunks.values()) {
+        drawChunkBase(chunk);
+      }
+      for (const chunk of activeChunks.values()) {
+        drawChunkObstaclesAndProps(chunk);
+      }
+
+      // 2) 震波與殘影
+      for (const s of shockwaves) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.strokeStyle = s.color;
+        ctx.globalAlpha = s.alpha;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      for (const a of afterimages) {
+        ctx.fillStyle = a.isZombie ? `rgba(244, 63, 94, ${a.alpha * 0.55})` : `rgba(56, 189, 248, ${a.alpha * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3) 繪製活躍實體
+      for (const chunk of activeChunks.values()) {
+        for (const e of chunk.entities) {
+          if (e.type === 'boar') drawBoar(e);
+          else if (e.type === 'human') drawHuman(e);
+          else if (e.type === 'zombie') drawZombie(e);
+        }
+      }
+
+      // 4) 繪製玩家
+      if (player) drawPlayer(player);
+
+      // 5) 子彈、粒子與浮動文字
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      for (const b of bullets) {
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03);
+        ctx.stroke();
+      }
+
+      for (const p of particles) {
+        ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.textAlign = 'center';
+      for (const f of floatingTexts) {
+        ctx.globalAlpha = clamp(f.life / f.maxLife, 0, 1);
+        ctx.font = `900 ${f.size}px "Noto Sans TC", sans-serif`;
+        ctx.fillStyle = '#000';
+        ctx.fillText(f.text, f.x + 1, f.y + 1);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x, f.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+
+      if (gameState === 'PLAYING') {
+        drawMinimap();
+      }
+    }
+
+    function drawChunkBase(chunk) {
+      const ox = chunk.cx * CHUNK_SIZE;
+      const oy = chunk.cy * CHUNK_SIZE;
+      const b = chunk.terrain.biome;
+
+      if (b === 'park') {
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(ox, oy, CHUNK_SIZE, CHUNK_SIZE);
+        ctx.fillStyle = '#78716c';
+        ctx.fillRect(ox, oy + CHUNK_SIZE / 2 - 22, CHUNK_SIZE, 44);
+        ctx.fillRect(ox + CHUNK_SIZE / 2 - 22, oy, 44, CHUNK_SIZE);
+      } else {
+        // 城市 / 廣場 / 臨檢站 / 實驗室外部
+        ctx.fillStyle = b === 'plaza' ? '#272f3a' : '#1e242b';
+        ctx.fillRect(ox, oy, CHUNK_SIZE, CHUNK_SIZE);
+
+        // 十字柏油馬路
+        ctx.fillStyle = '#11161c';
+        ctx.fillRect(ox, oy + CHUNK_SIZE / 2 - 48, CHUNK_SIZE, 96);
+        ctx.fillRect(ox + CHUNK_SIZE / 2 - 48, oy, 96, CHUNK_SIZE);
+
+        // 黃色虛線
+        ctx.strokeStyle = 'rgba(234, 179, 8, 0.7)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([20, 20]);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + CHUNK_SIZE / 2); ctx.lineTo(ox + CHUNK_SIZE, oy + CHUNK_SIZE / 2);
+        ctx.moveTo(ox + CHUNK_SIZE / 2, oy); ctx.lineTo(ox + CHUNK_SIZE / 2, oy + CHUNK_SIZE);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 秘密實驗室專屬磁磚與警報燈
+      if (b === 'lab') {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(ox + 120, oy + 120, 460, 420);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1;
+        for (let x = ox + 120; x <= ox + 580; x += 40) {
+          ctx.beginPath(); ctx.moveTo(x, oy + 120); ctx.lineTo(x, oy + 540); ctx.stroke();
+        }
+        for (let y = oy + 120; y <= oy + 540; y += 40) {
+          ctx.beginPath(); ctx.moveTo(ox + 120, y); ctx.lineTo(ox + 580, y); ctx.stroke();
+        }
+        // 出口標示
+        ctx.fillStyle = '#4ade80';
+        ctx.font = '900 14px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('EXIT ➔', ox + 520, oy + 335);
+
+        // 閃爍紅色警報光暈
+        const a = 0.2 + 0.3 * Math.sin(elapsedTime * 7);
+        const g = ctx.createRadialGradient(ox + 350, oy + 330, 10, ox + 350, oy + 330, 220);
+        g.addColorStop(0, `rgba(239, 68, 68, ${a})`);
+        g.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(ox + 120, oy + 120, 460, 420);
+      }
+
+      // 淡色區塊邊界格線
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox, oy, CHUNK_SIZE, CHUNK_SIZE);
+    }
+
+    function drawChunkObstaclesAndProps(chunk) {
+      // 裝飾物
+      for (const p of chunk.terrain.props) {
+        if (p.type === 'pond') {
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        } else if (p.type === 'tree') {
+          ctx.fillStyle = 'rgba(0,0,0,0.3)';
+          ctx.beginPath(); ctx.arc(p.x + 5, p.y + 5, p.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath(); ctx.arc(p.x - 4, p.y - 4, p.r * 0.65, 0, Math.PI * 2); ctx.fill();
+        } else if (p.type === 'bench') {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(p.x - 20, p.y - 7, 40, 14);
+        } else if (p.type === 'pod') {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 26, 0, Math.PI * 2);
+          ctx.fillStyle = p.broken ? 'rgba(74, 222, 128, 0.35)' : 'rgba(56, 189, 248, 0.45)';
+          ctx.fill();
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = p.broken ? '#ef4444' : '#0284c7';
+          ctx.stroke();
+        }
+      }
+
+      // 障礙物與建築
+      for (const ob of chunk.terrain.obstacles) {
+        if (ob.type === 'labWall') {
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+        } else if (ob.type === 'barricade') {
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillRect(ob.x + 10, ob.y + 10, ob.w, ob.h);
+          ctx.fillStyle = ob.color || '#334155';
+          ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+          ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+          if (ob.label) {
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.5)';
+            ctx.font = '700 15px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(ob.label, ob.x + ob.w / 2, ob.y + ob.h / 2 + 5);
+          }
+        }
+      }
+    }
+
+    function drawPlayer(p) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      // 外圈指示光環
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r + 8 + Math.sin(elapsedTime * 6) * 2, 0, Math.PI * 2);
+      ctx.strokeStyle = p.hurtFlash > 0 ? '#ef4444' : (p.isZombie ? 'rgba(74, 222, 128, 0.75)' : 'rgba(56, 189, 248, 0.75)');
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.rotate(p.angle);
+      if (p.isZombie) {
+        const swing = Math.sin(p.animPhase) * 4;
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(5, -13 + swing, 15, 5.5);
+        ctx.fillRect(5, 7.5 - swing, 15, 5.5);
+      }
+
+      // 身體顏色（人類感染時會漸漸泛綠）
+      let bodyColor = p.isZombie ? '#22c55e' : '#38bdf8';
+      if (!p.isZombie && p.isInfected) {
+        const ratio = p.infection / 100;
+        bodyColor = `rgb(${Math.round(56 + ratio * 60)}, ${Math.round(189 + ratio * 30)}, ${Math.round(248 - ratio * 180)})`;
+      }
+      if (p.hurtFlash > 0) bodyColor = '#ef4444';
+
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#f8fafc';
+      ctx.stroke();
+
+      // 眼睛
+      ctx.fillStyle = p.isZombie ? '#fef08a' : '#0f172a';
+      ctx.beginPath();
+      ctx.arc(6, -4.5, 2.6, 0, Math.PI * 2);
+      ctx.arc(6, 4.5, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // 人類狀態若已感染，頭頂也顯示迷你感染條
+      if (!p.isZombie && p.isInfected) {
+        drawMiniInfectionBar(p.x, p.y - 26, p.infection);
+      }
+    }
+
+    function drawHuman(h) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.angle);
+
+      ctx.fillStyle = h.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 感染泛綠濾鏡層
+      if (h.isInfected) {
+        ctx.fillStyle = `rgba(132, 204, 22, ${0.25 + (h.infection / 100) * 0.6})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (h.role === 'guard' || h.role === 'swat') {
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(6, 4, 15, 4);
+      }
+      ctx.restore();
+
+      // 頭頂感染度進度條
+      if (h.isInfected) {
+        drawMiniInfectionBar(h.x, h.y - 22, h.infection);
+      }
+    }
+
+    function drawMiniInfectionBar(x, y, infection) {
+      const w = 32, h = 5;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(x - w / 2, y, w, h);
+      ctx.fillStyle = infection > 70 ? '#4ade80' : '#bef264';
+      ctx.fillRect(x - w / 2 + 1, y + 1, (w - 2) * (infection / 100), h - 2);
+    }
+
+    function drawZombie(z) {
+      ctx.save();
+      ctx.translate(z.x, z.y);
+
+      if (z.isPatientZero) {
+        ctx.beginPath();
+        ctx.arc(0, 0, z.r + 7, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      } else if (z.buffTimer > 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, z.r + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      ctx.rotate(z.angle);
+      const swing = Math.sin(z.animPhase) * 3;
+      ctx.fillStyle = z.isPatientZero ? '#a855f7' : '#16a34a';
+      ctx.fillRect(4, -11 + swing, 12, 4.5);
+      ctx.fillRect(4, 6.5 - swing, 12, 4.5);
+
+      ctx.fillStyle = z.isPatientZero ? '#9333ea' : '#22c55e';
+      ctx.beginPath();
+      ctx.arc(0, 0, z.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(6, -4, 2.2, 0, Math.PI * 2);
+      ctx.arc(6, 4, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (z.isPatientZero) {
+        ctx.fillStyle = '#e9d5ff';
+        ctx.font = '900 11px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('零號實驗體', z.x, z.y - 24);
+      }
+    }
+
+    function drawBoar(b) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 16, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.ellipse(14, 0, 3.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawMinimap() {
+      const mw = minimapCanvas.width;
+      const mh = minimapCanvas.height;
+      const pcx = Math.floor(player.x / CHUNK_SIZE);
+      const pcy = Math.floor(player.y / CHUNK_SIZE);
+
+      // 雷達覆蓋 3x3 活躍區塊
+      const minX = (pcx - 1) * CHUNK_SIZE;
+      const minY = (pcy - 1) * CHUNK_SIZE;
+      const span = CHUNK_SIZE * 3;
+      const scale = mw / span;
+
+      miniCtx.clearRect(0, 0, mw, mh);
+      miniCtx.fillStyle = '#0f172a';
+      miniCtx.fillRect(0, 0, mw, mh);
+
+      // 3x3 區塊網格線
+      miniCtx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      miniCtx.lineWidth = 1;
+      for (let i = 1; i <= 2; i++) {
+        miniCtx.beginPath();
+        miniCtx.moveTo((mw / 3) * i, 0); miniCtx.lineTo((mw / 3) * i, mh);
+        miniCtx.moveTo(0, (mh / 3) * i); miniCtx.lineTo(mw, (mh / 3) * i);
+        miniCtx.stroke();
+      }
+
+      for (const chunk of activeChunks.values()) {
+        // 建築物
+        miniCtx.fillStyle = 'rgba(71, 85, 105, 0.75)';
+        for (const ob of chunk.terrain.obstacles) {
+          miniCtx.fillRect((ob.x - minX) * scale, (ob.y - minY) * scale, ob.w * scale, ob.h * scale);
+        }
+
+        // 實體點
+        for (const e of chunk.entities) {
+          const mx = (e.x - minX) * scale;
+          const my = (e.y - minY) * scale;
+          if (e.type === 'human') {
+            if (e.isInfected) miniCtx.fillStyle = '#bef264';
+            else if (e.role === 'guard' || e.role === 'swat') miniCtx.fillStyle = '#22d3ee';
+            else miniCtx.fillStyle = '#38bdf8';
+          } else if (e.type === 'zombie') {
+            miniCtx.fillStyle = e.isPatientZero ? '#c084fc' : '#ef4444';
+          } else {
+            continue;
+          }
+          miniCtx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+        }
+      }
+
+      // 玩家位置
+      const px = (player.x - minX) * scale;
+      const py = (player.y - minY) * scale;
+      miniCtx.fillStyle = player.isZombie ? '#4ade80' : '#ffffff';
+      miniCtx.beginPath();
+      miniCtx.arc(px, py, 3.5, 0, Math.PI * 2);
+      miniCtx.fill();
+    }
+
+    // --- 11. 主迴圈與事件綁定 ---
+    function gameLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+      lastTime = timestamp;
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space') { e.preventDefault(); triggerDash(); }
+      if (e.code === 'KeyE') triggerHowl();
+      if (e.code === 'Digit1') buyUpgrade('speed');
+      if (e.code === 'Digit2') buyUpgrade('bite');
+      if (e.code === 'Digit3') buyUpgrade('spread');
+      if (e.code === 'Digit4') buyUpgrade('armor');
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    // 虛擬搖桿
+    const joyZone = document.getElementById('joystickZone');
+    const joyKnob = document.getElementById('joystickKnob');
+
+    function handleJoystickMove(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > joystick.maxDist) {
+        dx = (dx / d) * joystick.maxDist;
+        dy = (dy / d) * joystick.maxDist;
+      }
+      joystick.dx = dx / joystick.maxDist;
+      joystick.dy = dy / joystick.maxDist;
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    }
+
+    function resetJoystick() {
+      joystick.active = false;
+      joystick.id = null;
+      joystick.dx = 0;
+      joystick.dy = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joystick.active = true;
+      joystick.id = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      handleJoystickMove(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (joystick.active && e.pointerId === joystick.id) handleJoystickMove(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joystick.id) resetJoystick();
+    });
+    joyZone.addEventListener('pointercancel', resetJoystick);
+
+    // 按鈕綁定
+    document.getElementById('dashBtn').addEventListener('click', triggerDash);
+    document.getElementById('howlBtn').addEventListener('click', triggerHowl);
+    document.getElementById('upgSpeed').addEventListener('click', () => buyUpgrade('speed'));
+    document.getElementById('upgBite').addEventListener('click', () => buyUpgrade('bite'));
+    document.getElementById('upgSpread').addEventListener('click', () => buyUpgrade('spread'));
+    document.getElementById('upgArmor').addEventListener('click', () => buyUpgrade('armor'));
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      document.getElementById('muteIcon').textContent = muted ? '🔇' : '🔊';
+    });
+
+    function startNewGame() {
+      sound.init();
+      startScreen.classList.add('hidden');
+      endScreen.classList.add('hidden');
+      hudEl.classList.remove('hidden');
+      initGame();
+      gameState = 'PLAYING';
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startNewGame);
+    document.getElementById('restartBtn').addEventListener('click', startNewGame);
+    window.addEventListener('resize', resizeCanvas);
+
+    window.onload = function () {
+      resizeCanvas();
+      initGame();
+      lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
